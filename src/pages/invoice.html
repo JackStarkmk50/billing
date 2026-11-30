@@ -1,0 +1,364 @@
+<div class="page" x-data="InvoicePage()" x-init="init()" @click="showCustomerDropdown = false; activePickerRow = null;">
+  <div class="invoice-layout">
+    <div class="page-header">
+      <h1 x-text="editingId ? ('Edit Invoice #' + orderNo) : 'New Invoice'"></h1>
+      <button class="btn btn-secondary btn-sm" x-show="editingId" @click="resetNew()">+ Start New</button>
+    </div>
+
+    <!-- Top section: Order Form # | Date -->
+    <div style="display:flex;gap:16px;align-items:flex-end;margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-subtle);">
+      <div class="form-group" style="width:180px;">
+        <label class="form-label">Order Form #</label>
+        <input type="text" class="form-control" :value="orderNo" readonly style="background:var(--bg);font-weight:600;" />
+      </div>
+      <div class="form-group" style="width:180px;">
+        <label class="form-label">Date</label>
+        <input type="date" class="form-control" x-model="invoiceDate" style="background:var(--bg);" />
+      </div>
+    </div>
+
+    <!-- Customer section -->
+    <div style="padding:14px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:20px;">
+      <div class="form-label" style="margin-bottom:10px;">Customer Details</div>
+
+      <div class="form-row" style="margin-bottom:12px;">
+        <div class="form-group autocomplete-wrapper" style="flex:2;" @click.stop>
+          <label class="form-label">Customer Name *</label>
+          <input
+            type="text"
+            class="form-control"
+            placeholder="Type name or phone to search…"
+            x-model="customer.name"
+            @input="customerSearch(customer.name)"
+          />
+          <div class="autocomplete-list" x-show="showCustomerDropdown" x-cloak>
+            <template x-for="c in customerResults" :key="c.id">
+              <div class="autocomplete-item" @click="selectCustomer(c)">
+                <div style="flex:1;">
+                  <div style="font-weight:600;" x-text="c.name"></div>
+                  <div style="font-size:12px;color:var(--text-muted);" x-text="[c.cell, c.address].filter(Boolean).join(' • ')"></div>
+                </div>
+                <span style="font-size:12px;color:var(--accent);" x-text="c.gstin || ''"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div class="form-group" style="flex:1;">
+          <label class="form-label">Cell / Phone</label>
+          <input type="text" class="form-control" placeholder="Phone number" x-model="customer.cell" />
+        </div>
+
+        <div class="form-group" style="flex:1;">
+          <label class="form-label">GSTIN</label>
+          <input type="text" class="form-control" placeholder="Optional GSTIN" x-model="customer.gstin" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <input type="text" class="form-control" placeholder="Customer address" x-model="customer.address" />
+      </div>
+    </div>
+
+    <!-- Line Items Table -->
+    <table class="invoice-items-table" style="overflow:visible;">
+      <thead>
+        <tr>
+          <th style="width:44px;">S.No</th>
+          <th>Description</th>
+          <th style="width:90px;">HSN</th>
+          <th style="width:80px;text-align:right;">Qty</th>
+          <th style="width:105px;text-align:right;">Rate (₹)</th>
+          <th style="width:115px;text-align:right;">Amount (₹)</th>
+          <th style="width:36px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <template x-for="(item, idx) in items" :key="idx">
+          <tr>
+            <td style="text-align:center;color:var(--text-muted);" x-text="idx + 1"></td>
+            <td style="position:relative;" @click.stop>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <template x-if="item.thumbnail">
+                  <img class="thumb" :src="toImgSrc(item.thumbnail)" alt="" />
+                </template>
+                <div style="flex:1;">
+                  <input
+                    type="text"
+                    class="cell-input"
+                    placeholder="Type design no, name, or free text…"
+                    x-model="item.description"
+                    @input="designSearch(item.description, idx)"
+                    @focus="if (item.description) designSearch(item.description, idx)"
+                  />
+                  <div
+                    x-show="item.design_no"
+                    style="font-size:11px;color:var(--text-muted);padding-left:4px;"
+                    x-text="'D.No: ' + item.design_no + (item.unit ? ' (' + item.unit + ')' : '')"
+                  ></div>
+                </div>
+              </div>
+
+              <!-- Design picker popup -->
+              <div
+                class="design-picker-popup"
+                x-show="activePickerRow === idx && designResults.length > 0"
+                x-cloak
+              >
+                <template x-for="d in designResults" :key="d.id">
+                  <div class="autocomplete-item" @click="pickDesignForRow(d, idx)">
+                    <template x-if="designThumb(d)">
+                      <img :src="toImgSrc(designThumb(d))" alt="" />
+                    </template>
+                    <template x-if="!designThumb(d)">
+                      <span class="thumb-placeholder">—</span>
+                    </template>
+                    <div style="flex:1;">
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        <span class="item-no" x-text="d.design_no"></span>
+                        <span x-text="d.name"></span>
+                      </div>
+                      <div style="font-size:11px;color:var(--text-muted);" x-text="fmt(d.rate) + ' / ' + d.unit"></div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </td>
+            <td>
+              <input type="text" class="cell-input" placeholder="HSN" x-model="item.hsn" />
+            </td>
+            <td>
+              <input
+                type="number"
+                step="0.01"
+                class="cell-input"
+                style="text-align:right;"
+                x-model="item.qty"
+                @input="calcRow(idx)"
+              />
+            </td>
+            <td>
+              <input
+                type="number"
+                step="0.01"
+                class="cell-input"
+                style="text-align:right;"
+                x-model="item.rate"
+                @input="calcRow(idx)"
+              />
+            </td>
+            <td class="num" style="font-weight:500;font-variant-numeric:tabular-nums;" x-text="fmt(item.amount)"></td>
+            <td style="text-align:center;">
+              <button class="item-remove-btn" title="Remove row" @click="removeItem(idx)">×</button>
+            </td>
+          </tr>
+        </template>
+
+        <!-- "+ Add Item" row -->
+        <tr>
+          <td colspan="7" style="padding:8px 10px;background:var(--bg-subtle);">
+            <div x-show="!showAddPicker" style="display:flex;gap:12px;align-items:center;">
+              <button class="btn btn-secondary btn-sm" @click="openAddPicker()">+ Add Item</button>
+              <button class="btn-link" @click="addItem()">+ Blank Free-Text Row</button>
+            </div>
+
+            <div x-show="showAddPicker" x-cloak style="display:flex;flex-direction:column;gap:8px;" @click.stop>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input
+                  type="text"
+                  class="form-control"
+                  style="max-width:340px;background:var(--bg);"
+                  placeholder="Search design by D.No or name…"
+                  x-model="addSearchQuery"
+                  @input="searchAddDesigns()"
+                />
+                <button class="btn btn-secondary btn-sm" @click="addItem()">Use Free Text</button>
+                <button class="btn btn-secondary btn-sm" @click="showAddPicker = false">Cancel</button>
+              </div>
+
+              <div x-show="addDesignResults.length > 0" style="border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);max-height:200px;overflow-y:auto;">
+                <template x-for="d in addDesignResults" :key="d.id">
+                  <div class="autocomplete-item" @click="addDesignItem(d)">
+                    <template x-if="designThumb(d)">
+                      <img :src="toImgSrc(designThumb(d))" alt="" />
+                    </template>
+                    <template x-if="!designThumb(d)">
+                      <span class="thumb-placeholder">—</span>
+                    </template>
+                    <div style="flex:1;">
+                      <span class="item-no" x-text="d.design_no"></span>
+                      <span x-text="' — ' + d.name"></span>
+                    </div>
+                    <span style="font-size:12px;color:var(--text-muted);" x-text="fmt(d.rate) + ' / ' + d.unit"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Footer: Notes (left) + Totals (right) -->
+    <div class="invoice-footer">
+      <div style="flex:1;max-width:320px;">
+        <div class="form-group">
+          <label class="form-label">Notes (optional)</label>
+          <textarea class="form-control" rows="3" placeholder="Delivery note, remarks…" x-model="notes"></textarea>
+        </div>
+      </div>
+
+      <div class="totals-block">
+        <div class="totals-row">
+          <span class="totals-label">Subtotal</span>
+          <span class="totals-value" x-text="fmt(subtotal)"></span>
+        </div>
+
+        <div class="totals-row">
+          <span class="totals-label">Discount (₹)</span>
+          <input
+            type="number"
+            step="0.01"
+            class="form-control"
+            style="width:110px;text-align:right;padding:4px 8px;"
+            x-model="discountAmt"
+            @input="calcTotals()"
+          />
+        </div>
+
+        <div class="totals-row">
+          <span class="totals-label">Transport (₹)</span>
+          <input
+            type="number"
+            step="0.01"
+            class="form-control"
+            style="width:110px;text-align:right;padding:4px 8px;"
+            x-model="transport"
+            @input="calcTotals()"
+          />
+        </div>
+
+        <div class="totals-row">
+          <div class="gst-controls">
+            <select x-model="gstType" @change="calcTotals()">
+              <option value="none">GST: None</option>
+              <option value="CGST+SGST">CGST+SGST</option>
+              <option value="IGST">IGST</option>
+            </select>
+            <input
+              type="number"
+              step="0.5"
+              style="width:62px;text-align:right;"
+              x-show="gstType !== 'none'"
+              x-model="gstRate"
+              @input="calcTotals()"
+            />
+            <span x-show="gstType !== 'none'" style="font-size:12px;color:var(--text-muted);">%</span>
+          </div>
+          <span class="totals-value" x-text="fmt(gstAmt)"></span>
+        </div>
+
+        <div class="totals-row total-row" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px;">
+          <span class="totals-label" style="color:var(--text);font-weight:600;">Total</span>
+          <span class="totals-value" x-text="fmt(total)"></span>
+        </div>
+
+        <div class="totals-row">
+          <span class="totals-label">Advance (₹)</span>
+          <input
+            type="number"
+            step="0.01"
+            class="form-control"
+            style="width:110px;text-align:right;padding:4px 8px;"
+            x-model="advance"
+            @input="calcTotals()"
+          />
+        </div>
+
+        <div class="totals-row total-row">
+          <span class="totals-label" style="color:var(--text);font-weight:600;">Balance</span>
+          <span class="totals-value" :style="balance > 0 ? 'color:var(--danger)' : 'color:var(--success)'" x-text="fmt(balance)"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="invoice-actions">
+      <button class="btn btn-secondary" @click="saveDraft()" :disabled="saving">Save Draft</button>
+      <button class="btn btn-secondary" @click="openPreview()">Preview</button>
+      <button class="btn btn-primary" @click="printPdf()" :disabled="saving">Save &amp; Print PDF</button>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div class="modal-backdrop" x-show="showPreviewModal" x-cloak @click.self="showPreviewModal = false">
+    <div class="modal" style="width:640px;">
+      <div class="modal-header">
+        <h2 x-text="'Invoice Preview — Order #' + orderNo"></h2>
+        <button class="modal-close" @click="showPreviewModal = false">×</button>
+      </div>
+      <div class="modal-body" style="font-size:13px;">
+        <div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:10px;">
+          <div>
+            <div style="font-size:16px;font-weight:700;" x-text="companyInfo.company_name"></div>
+            <div style="color:var(--text-muted);" x-text="companyInfo.company_address"></div>
+            <div style="color:var(--text-muted);" x-text="'Ph: ' + companyInfo.company_phone + (companyInfo.company_gstin ? ' | GSTIN: ' + companyInfo.company_gstin : '')"></div>
+          </div>
+          <div style="text-align:right;">
+            <div><strong>Order #:</strong> <span x-text="orderNo"></span></div>
+            <div><strong>Date:</strong> <span x-text="fmtDate(invoiceDate)"></span></div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-weight:600;" x-text="'Bill To: ' + (customer.name || '—')"></div>
+          <div style="color:var(--text-muted);" x-text="customer.address"></div>
+          <div style="color:var(--text-muted);" x-text="[customer.cell ? 'Ph: ' + customer.cell : '', customer.gstin ? 'GSTIN: ' + customer.gstin : ''].filter(Boolean).join(' | ')"></div>
+        </div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Description</th>
+              <th>HSN</th>
+              <th style="text-align:right;">Qty</th>
+              <th style="text-align:right;">Rate</th>
+              <th style="text-align:right;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="(it, i) in items.filter(x => x.description)" :key="i">
+              <tr>
+                <td x-text="i + 1"></td>
+                <td>
+                  <div x-text="it.description"></div>
+                  <div x-show="it.design_no" style="font-size:11px;color:var(--text-muted);" x-text="it.design_no"></div>
+                </td>
+                <td x-text="it.hsn || '—'"></td>
+                <td style="text-align:right;" x-text="it.qty"></td>
+                <td style="text-align:right;" x-text="fmt(it.rate)"></td>
+                <td style="text-align:right;" x-text="fmt(it.amount)"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+
+        <div class="totals-block">
+          <div class="totals-row"><span class="totals-label">Subtotal</span><span class="totals-value" x-text="fmt(subtotal)"></span></div>
+          <div class="totals-row" x-show="discountAmt > 0"><span class="totals-label">Discount</span><span class="totals-value" x-text="'-' + fmt(discountAmt)"></span></div>
+          <div class="totals-row" x-show="transport > 0"><span class="totals-label">Transport</span><span class="totals-value" x-text="fmt(transport)"></span></div>
+          <div class="totals-row" x-show="gstAmt > 0"><span class="totals-label" x-text="gstType + ' (' + gstRate + '%)'"></span><span class="totals-value" x-text="fmt(gstAmt)"></span></div>
+          <div class="totals-row total-row"><span class="totals-label">Total</span><span class="totals-value" x-text="fmt(total)"></span></div>
+          <div class="totals-row"><span class="totals-label">Advance</span><span class="totals-value" x-text="fmt(advance)"></span></div>
+          <div class="totals-row total-row"><span class="totals-label">Balance</span><span class="totals-value" x-text="fmt(balance)"></span></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="showPreviewModal = false">Close</button>
+        <button class="btn btn-primary" @click="showPreviewModal = false; printPdf()">Save &amp; Print PDF</button>
+      </div>
+    </div>
+  </div>
+</div>

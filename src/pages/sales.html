@@ -1,0 +1,210 @@
+<div class="page sales-layout" x-data="SalesPage()" x-init="init()">
+  <div class="page-header">
+    <h1>Sales</h1>
+    <button class="btn btn-primary" @click="window.__editInvoiceId = null; App.navigate('invoice')">+ New Invoice</button>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <label style="font-size:12px;color:var(--text-muted);">From</label>
+    <input type="date" x-model="filters.dateFrom" />
+
+    <label style="font-size:12px;color:var(--text-muted);">To</label>
+    <input type="date" x-model="filters.dateTo" />
+
+    <label style="font-size:12px;color:var(--text-muted);">Status</label>
+    <select x-model="filters.status">
+      <option value="">All</option>
+      <option value="paid">Paid</option>
+      <option value="partial">Partial</option>
+      <option value="unpaid">Unpaid</option>
+    </select>
+
+    <button class="btn btn-primary btn-sm" @click="applyFilters()">Filter</button>
+    <button class="btn btn-secondary btn-sm" @click="clearFilters()">Reset</button>
+  </div>
+
+  <div x-show="loading" class="loading">Loading invoices…</div>
+
+  <!-- Sales Table -->
+  <table class="data-table" x-show="!loading">
+    <thead>
+      <tr>
+        <th>Order #</th>
+        <th>Date</th>
+        <th>Customer</th>
+        <th style="text-align:right;">Total</th>
+        <th style="text-align:right;">Paid / Adv</th>
+        <th style="text-align:right;">Balance</th>
+        <th>Status</th>
+        <th style="width:160px;text-align:right;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <template x-if="invoices.length === 0">
+        <tr>
+          <td colspan="8" class="empty-state">No invoices match your filter.</td>
+        </tr>
+      </template>
+      <template x-for="inv in invoices" :key="inv.id">
+        <tr
+          :class="{ selected: selectedInvoice && selectedInvoice.id === inv.id }"
+          @click="openInvoice(inv)"
+        >
+          <td style="font-weight:600;" x-text="'#' + inv.order_form_no"></td>
+          <td x-text="fmtDate(inv.invoice_date)"></td>
+          <td x-text="inv.customer_name"></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;" x-text="fmt(inv.total)"></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;" x-text="fmt(advanceFor(inv))"></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;" x-text="fmt(inv.balance)"></td>
+          <td>
+            <span :class="statusClass(inv.status)" x-text="statusLabel(inv.status)"></span>
+          </td>
+          <td style="text-align:right;" @click.stop>
+            <button class="btn btn-secondary btn-sm" @click="editInvoice(inv.id)">Edit</button>
+            <button class="btn btn-secondary btn-sm" @click="printPdf(inv.id)">PDF</button>
+            <button class="btn btn-danger btn-sm" @click="deleteInvoice(inv)">×</button>
+          </td>
+        </tr>
+      </template>
+    </tbody>
+  </table>
+
+  <!-- Slide Panel from Right -->
+  <div class="side-panel-backdrop" :class="{ open: !!selectedInvoice }" @click="closePanel()"></div>
+  <div class="side-panel" style="width:420px;" :class="{ open: !!selectedInvoice }">
+    <div class="side-panel-header">
+      <h2 x-text="selectedInvoice ? ('Order #' + selectedInvoice.order_form_no) : 'Invoice Details'"></h2>
+      <button class="modal-close" @click="closePanel()">×</button>
+    </div>
+
+    <div class="side-panel-body" x-show="selectedInvoice">
+      <template x-if="selectedInvoice">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <!-- Invoice Summary -->
+          <div class="invoice-summary" style="border:1px solid var(--border);border-radius:var(--radius);padding:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong x-text="selectedInvoice.customer_name"></strong>
+              <span :class="statusClass(selectedInvoice.status)" x-text="statusLabel(selectedInvoice.status)"></span>
+            </div>
+            <div style="color:var(--text-muted);font-size:12px;" x-text="'Date: ' + fmtDate(selectedInvoice.invoice_date)"></div>
+            <div x-show="selectedInvoice.customer_cell" style="color:var(--text-muted);font-size:12px;" x-text="'Ph: ' + selectedInvoice.customer_cell"></div>
+
+            <table>
+              <tr>
+                <td>Total</td>
+                <td style="font-weight:600;" x-text="fmt(selectedInvoice.total)"></td>
+              </tr>
+              <tr>
+                <td>Advance</td>
+                <td x-text="fmt(selectedInvoice.advance)"></td>
+              </tr>
+              <tr>
+                <td style="font-weight:600;">Balance Due</td>
+                <td style="font-weight:700;" :style="selectedInvoice.balance > 0 ? 'color:var(--danger)' : 'color:var(--success)'" x-text="fmt(selectedInvoice.balance)"></td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Line items quick list -->
+          <div>
+            <div class="form-label" style="margin-bottom:6px;">Items</div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th style="text-align:right;">Qty</th>
+                  <th style="text-align:right;">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="it in (selectedInvoice.items || [])" :key="it.id">
+                  <tr>
+                    <td x-text="it.description"></td>
+                    <td style="text-align:right;" x-text="it.quantity"></td>
+                    <td style="text-align:right;" x-text="fmt(it.amount)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Payment History -->
+          <div>
+            <div class="form-label" style="margin-bottom:6px;">Payment History</div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Method</th>
+                  <th style="text-align:right;">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-if="payments.length === 0">
+                  <tr>
+                    <td colspan="3" style="color:var(--text-muted);font-size:13px;">No payments recorded yet.</td>
+                  </tr>
+                </template>
+                <template x-for="p in payments" :key="p.id">
+                  <tr>
+                    <td x-text="fmtDate(p.payment_date)"></td>
+                    <td x-text="p.method || 'Cash'"></td>
+                    <td style="text-align:right;font-weight:500;" x-text="fmt(p.amount)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Add Payment Form -->
+          <div style="border:1px solid var(--border);border-radius:var(--radius);padding:12px;background:var(--bg-subtle);">
+            <div class="form-label" style="margin-bottom:10px;">Add Payment</div>
+            <div class="form-row" style="margin-bottom:10px;">
+              <div class="form-group">
+                <label class="form-label">Amount (₹)</label>
+                <input type="number" step="0.01" class="form-control" x-model="newPayment.amount" placeholder="0" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Method</label>
+                <select class="form-control" x-model="newPayment.method">
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank">Bank</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row" style="margin-bottom:10px;">
+              <div class="form-group">
+                <label class="form-label">Date</label>
+                <input type="date" class="form-control" x-model="newPayment.payment_date" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Notes</label>
+                <input type="text" class="form-control" x-model="newPayment.notes" placeholder="Optional ref" />
+              </div>
+            </div>
+            <button
+              class="btn btn-primary btn-sm"
+              style="width:100%;justify-content:center;"
+              @click="addPayment()"
+              :disabled="addingPayment"
+            >
+              <span x-text="addingPayment ? 'Recording…' : 'Record Payment'"></span>
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div class="side-panel-footer" x-show="selectedInvoice">
+      <button class="btn btn-secondary" style="flex:1;justify-content:center;" @click="editInvoice(selectedInvoice.id)">
+        Edit Invoice
+      </button>
+      <button class="btn btn-primary" style="flex:1;justify-content:center;" @click="printPdf(selectedInvoice.id)">
+        Print PDF
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,190 @@
+<div class="page" x-data="SettingsPage()" x-init="init()" style="max-width:780px;">
+  <div class="page-header">
+    <h1>Settings</h1>
+  </div>
+
+  <div x-show="loading" class="loading">Loading settings…</div>
+
+  <div x-show="!loading" x-cloak>
+    <!-- 1. Company Info -->
+    <section class="settings-section">
+      <h2>1. Company Info</h2>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Company Name</label>
+            <input type="text" class="form-control" x-model="settings.company_name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">GSTIN</label>
+            <input type="text" class="form-control" x-model="settings.company_gstin" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group" style="flex:2;">
+            <label class="form-label">Address(es)</label>
+            <input type="text" class="form-control" x-model="settings.company_address" />
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label class="form-label">Phone(s)</label>
+            <input type="text" class="form-control" x-model="settings.company_phone" />
+          </div>
+        </div>
+
+        <div>
+          <button class="btn btn-primary" @click="saveCompanySettings()" :disabled="savingCompany">
+            <span x-text="savingCompany ? 'Saving…' : 'Save Company Info'"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- 2. Branches -->
+    <section class="settings-section">
+      <h2>2. Branches</h2>
+
+      <table class="data-table" style="margin-bottom:14px;">
+        <thead>
+          <tr>
+            <th>Branch Name</th>
+            <th>Address</th>
+            <th>Phone</th>
+            <th style="width:90px;text-align:right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-if="branches.length === 0">
+            <tr>
+              <td colspan="4" class="empty-state" style="padding:16px;">No branches configured.</td>
+            </tr>
+          </template>
+          <template x-for="b in branches" :key="b.id">
+            <tr>
+              <td style="font-weight:600;" x-text="b.name"></td>
+              <td x-text="b.address || '—'"></td>
+              <td x-text="b.phone || '—'"></td>
+              <td style="text-align:right;">
+                <button class="btn btn-danger btn-sm" @click="deleteBranch(b)">Delete</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+
+      <div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-subtle);">
+        <div class="form-label" style="margin-bottom:8px;">Add Branch</div>
+        <div class="form-row" style="align-items:flex-end;">
+          <div class="form-group">
+            <label class="form-label">Name *</label>
+            <input type="text" class="form-control" style="background:var(--bg);" placeholder="e.g. Branch 2" x-model="newBranch.name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Address</label>
+            <input type="text" class="form-control" style="background:var(--bg);" placeholder="Address" x-model="newBranch.address" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input type="text" class="form-control" style="background:var(--bg);" placeholder="Phone" x-model="newBranch.phone" />
+          </div>
+          <div>
+            <button class="btn btn-primary" @click="addBranch()">+ Add Branch</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- 3. Security -->
+    <section class="settings-section">
+      <h2>3. Security (Change PIN)</h2>
+      <div class="form-row" style="align-items:flex-end;max-width:560px;">
+        <div class="form-group">
+          <label class="form-label">Current PIN</label>
+          <input type="password" maxlength="8" class="form-control" x-model="pinForm.current" placeholder="Current" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">New PIN</label>
+          <input type="password" maxlength="8" class="form-control" x-model="pinForm.next" placeholder="New PIN" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm PIN</label>
+          <input type="password" maxlength="8" class="form-control" x-model="pinForm.confirm" placeholder="Confirm" />
+        </div>
+        <div>
+          <button class="btn btn-primary" @click="updatePin()">Update PIN</button>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- 4. Cloud Sync -->
+    <section class="settings-section">
+      <h2>4. Cloud Sync (Supabase)</h2>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Supabase URL</label>
+          <input type="text" class="form-control" x-model="settings.supabase_url" placeholder="https://xxxx.supabase.co" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Supabase Anon / Service Key</label>
+          <input type="password" class="form-control" x-model="settings.supabase_key" placeholder="Supabase key" />
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" x-model="settings.sync_enabled" />
+          <span>Enable automatic cloud sync</span>
+        </label>
+
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button class="btn btn-secondary" @click="testConnection()" :disabled="testingConn">
+            <span x-text="testingConn ? 'Testing…' : 'Test Connection'"></span>
+          </button>
+          <button class="btn btn-primary" @click="syncNow()" :disabled="syncing">
+            <span x-text="syncing ? 'Syncing…' : 'Sync Now'"></span>
+          </button>
+          <span style="font-size:12px;color:var(--text-muted);" x-text="'Last sync: ' + lastSyncTime"></span>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <!-- 5. Data -->
+    <section class="settings-section">
+      <h2>5. Data Backup &amp; Reset</h2>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-secondary" @click="exportBackup()">Export Backup</button>
+        <button class="btn btn-secondary" @click="importBackup()">Import Backup</button>
+        <button class="btn btn-danger" @click="openClearDataModal()">Clear All Data ⚠</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Clear All Data PIN Confirmation Modal -->
+  <div class="modal-backdrop" x-show="showClearModal" x-cloak @click.self="showClearModal = false">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-header">
+        <h2>Clear All Data</h2>
+        <button class="modal-close" @click="showClearModal = false">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="color:var(--danger);font-size:13px;line-height:1.5;">
+          This will permanently erase all invoices, customers, designs, and stock records. Enter your PIN to confirm.
+        </p>
+        <div class="form-group">
+          <label class="form-label">Enter PIN</label>
+          <input type="password" class="form-control" x-model="clearPin" placeholder="PIN" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="showClearModal = false">Cancel</button>
+        <button class="btn btn-danger" @click="confirmClearAllData()">Clear Everything</button>
+      </div>
+    </div>
+  </div>
+</div>

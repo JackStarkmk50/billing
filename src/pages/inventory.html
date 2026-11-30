@@ -1,0 +1,172 @@
+<div class="page" x-data="InventoryPage()" x-init="init()">
+  <div class="page-header">
+    <h1>Inventory</h1>
+    <button class="btn btn-secondary" @click="openTransferModal()">Transfer Stock</button>
+    <button class="btn btn-primary" @click="openAddStockModal()">+ Add Stock</button>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="inventory-filter-bar filter-bar">
+    <label style="font-size:12px;color:var(--text-muted);">Branch</label>
+    <select x-model="filters.branchId" @change="buildRows()">
+      <option value="">All Branches</option>
+      <template x-for="b in branches" :key="b.id">
+        <option :value="b.id" x-text="b.name"></option>
+      </template>
+    </select>
+
+    <label style="font-size:12px;color:var(--text-muted);">Category</label>
+    <select x-model="filters.category" @change="buildRows()">
+      <option value="">All Categories</option>
+      <template x-for="cat in categories" :key="cat">
+        <option :value="cat" x-text="cat"></option>
+      </template>
+    </select>
+
+    <div class="search-input-wrapper" style="width:240px;">
+      <span class="search-icon">⌕</span>
+      <input
+        type="text"
+        placeholder="Search design no or name…"
+        x-model="filters.search"
+        @input="filterRows()"
+      />
+    </div>
+  </div>
+
+  <div x-show="loading" class="loading">Loading inventory…</div>
+
+  <!-- Inventory Table -->
+  <table class="data-table" x-show="!loading">
+    <thead>
+      <tr>
+        <th>Design No</th>
+        <th>Name</th>
+        <th>Unit</th>
+        <template x-for="b in branches" :key="b.id">
+          <th style="text-align:right;" x-text="b.name + ' Stock'"></th>
+        </template>
+        <th style="width:170px;text-align:right;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <template x-if="rows.length === 0">
+        <tr>
+          <td :colspan="4 + branches.length" class="empty-state">No inventory items found.</td>
+        </tr>
+      </template>
+      <template x-for="r in rows" :key="r.design_id">
+        <tr>
+          <td style="font-weight:600;color:var(--accent);" x-text="r.design_no"></td>
+          <td x-text="r.name"></td>
+          <td x-text="r.unit"></td>
+          <template x-for="b in branches" :key="b.id">
+            <td
+              style="text-align:right;font-variant-numeric:tabular-nums;"
+              :style="(r.branchStocks[b.id] ?? 0) < 5 ? 'color:var(--danger);font-weight:600;' : ''"
+              x-text="r.branchStocks[b.id] ?? 0"
+            ></td>
+          </template>
+          <td style="text-align:right;">
+            <button class="btn btn-secondary btn-sm" @click="openAddStockModal(r.design_id)">+ Stock</button>
+            <button class="btn btn-secondary btn-sm" @click="openTransferModal(r.design_id)">Transfer</button>
+          </td>
+        </tr>
+      </template>
+    </tbody>
+  </table>
+
+  <!-- Add Stock Modal -->
+  <div class="modal-backdrop" x-show="showAddModal" x-cloak @click.self="showAddModal = false">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Add Stock</h2>
+        <button class="modal-close" @click="showAddModal = false">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Design *</label>
+          <select class="form-control" x-model="addForm.design_id">
+            <option value="">Select design…</option>
+            <template x-for="d in allDesigns" :key="d.id">
+              <option :value="d.id" x-text="d.design_no + ' — ' + d.name"></option>
+            </template>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Branch *</label>
+            <select class="form-control" x-model="addForm.branch_id">
+              <template x-for="b in branches" :key="b.id">
+                <option :value="b.id" x-text="b.name"></option>
+              </template>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Quantity *</label>
+            <input type="number" step="0.01" class="form-control" x-model="addForm.quantity" placeholder="e.g. 25" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Reason / Note</label>
+          <input type="text" class="form-control" x-model="addForm.reason" placeholder="e.g. Purchase stock / Opening balance" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="showAddModal = false">Cancel</button>
+        <button class="btn btn-primary" @click="submitAddStock()">Add Stock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transfer Stock Modal -->
+  <div class="modal-backdrop" x-show="showTransferModal" x-cloak @click.self="showTransferModal = false">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Transfer Stock</h2>
+        <button class="modal-close" @click="showTransferModal = false">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Design *</label>
+          <select class="form-control" x-model="transferForm.design_id">
+            <option value="">Select design…</option>
+            <template x-for="d in allDesigns" :key="d.id">
+              <option :value="d.id" x-text="d.design_no + ' — ' + d.name"></option>
+            </template>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">From Branch *</label>
+            <select class="form-control" x-model="transferForm.from_branch_id">
+              <template x-for="b in branches" :key="b.id">
+                <option :value="b.id" x-text="b.name"></option>
+              </template>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">To Branch *</label>
+            <select class="form-control" x-model="transferForm.to_branch_id">
+              <template x-for="b in branches" :key="b.id">
+                <option :value="b.id" x-text="b.name"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Quantity *</label>
+          <input type="number" step="0.01" class="form-control" x-model="transferForm.quantity" placeholder="e.g. 10" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="showTransferModal = false">Cancel</button>
+        <button class="btn btn-primary" @click="submitTransfer()">Transfer Stock</button>
+      </div>
+    </div>
+  </div>
+</div>

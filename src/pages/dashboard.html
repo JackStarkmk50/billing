@@ -1,0 +1,89 @@
+<div class="page" x-data="DashboardPage()" x-init="init()">
+  <div class="page-header">
+    <h1>Dashboard</h1>
+    <button class="btn btn-primary" @click="newInvoice()">+ New Invoice</button>
+  </div>
+
+  <div x-show="loading" class="loading">Loading dashboard…</div>
+
+  <div x-show="!loading" x-cloak>
+    <!-- 4 Stat Boxes -->
+    <div class="stat-boxes">
+      <div class="stat-box">
+        <div class="stat-value" x-text="fmt(stats.today_sales)"></div>
+        <div class="stat-label">Today's Sales</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-value" x-text="fmt(stats.week_sales)"></div>
+        <div class="stat-label">This Week</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-value" x-text="fmt(stats.month_sales)"></div>
+        <div class="stat-label">This Month</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-value" style="color: var(--danger);" x-text="fmt(stats.total_outstanding)"></div>
+        <div class="stat-label">Outstanding Balance</div>
+      </div>
+    </div>
+
+    <!-- Two Columns: Recent Invoices | Top Designs -->
+    <div class="dashboard-bottom">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <h2 style="font-size:15px;font-weight:600;">Recent Invoices</h2>
+          <button class="btn-link" @click="App.navigate('sales')">View all</button>
+        </div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Date</th>
+              <th>Customer</th>
+              <th style="text-align:right;">Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-if="recentInvoices.length === 0">
+              <tr>
+                <td colspan="5" class="empty-state" style="padding:24px;">No invoices yet.</td>
+              </tr>
+            </template>
+            <template x-for="inv in recentInvoices" :key="inv.id">
+              <tr @click="openInvoice(inv)">
+                <td style="font-weight:600;" x-text="'#' + inv.order_form_no"></td>
+                <td x-text="fmtDate(inv.invoice_date)"></td>
+                <td x-text="inv.customer_name"></td>
+                <td style="text-align:right;font-variant-numeric:tabular-nums;" x-text="fmt(inv.total)"></td>
+                <td>
+                  <span :class="statusClass(inv.status)" x-text="statusLabel(inv.status)"></span>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <h2 style="font-size:15px;font-weight:600;">Top Designs</h2>
+          <button class="btn-link" @click="App.navigate('catalogue')">Catalogue</button>
+        </div>
+
+        <div class="top-designs-list">
+          <template x-if="!stats.top_designs || stats.top_designs.length === 0">
+            <div class="empty-state" style="padding:24px;">No sales data yet.</div>
+          </template>
+          <template x-for="td in (stats.top_designs || [])" :key="td.design_no">
+            <div class="top-design-item">
+              <span class="design-no" x-text="td.design_no"></span>
+              <span class="design-sales" x-text="fmt(td.total_sold)"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

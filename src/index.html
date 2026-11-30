@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salem Wallpapers</title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="css/reset.css" />
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/pages.css" />
+
+  <!-- Alpine.js (local, no CDN) -->
+  <script defer src="js/alpine.min.js"></script>
+</head>
+<body>
+
+<!-- ── PIN Lock Overlay ─────────────────────────────────── -->
+<div id="pin-overlay">
+  <div class="pin-box">
+    <img src="assets/logo.png" alt="Salem Wallpapers" style="height:48px;width:auto;margin:0 auto 8px;" />
+    <h1>Salem Wallpapers</h1>
+    <p>Enter PIN to continue</p>
+
+    <div class="pin-dots">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+
+    <div class="pin-keypad">
+      <button class="pin-key" data-key="1">1</button>
+      <button class="pin-key" data-key="2">2</button>
+      <button class="pin-key" data-key="3">3</button>
+      <button class="pin-key" data-key="4">4</button>
+      <button class="pin-key" data-key="5">5</button>
+      <button class="pin-key" data-key="6">6</button>
+      <button class="pin-key" data-key="7">7</button>
+      <button class="pin-key" data-key="8">8</button>
+      <button class="pin-key" data-key="9">9</button>
+      <button class="pin-key" data-key="del" style="font-size:12px">⌫</button>
+      <button class="pin-key" data-key="0">0</button>
+      <button class="pin-key btn-primary" data-key="ok" style="font-size:12px">OK</button>
+    </div>
+
+    <div class="pin-error"></div>
+  </div>
+</div>
+
+<!-- ── App Shell ────────────────────────────────────────── -->
+<div id="app">
+
+  <!-- Top bar -->
+  <div id="topbar">
+    <div class="app-name" style="display:flex;align-items:center;gap:8px;">
+      <img src="assets/logo.png" alt="Salem Wallpapers" style="height:24px;width:auto;" />
+      <span>Salem Wallpapers</span>
+    </div>
+    <div class="topbar-right">
+      <label style="font-size:12px;color:var(--text-muted)">Branch:</label>
+      <select id="branch-select"></select>
+      <button class="btn btn-secondary btn-sm" onclick="App.navigate('settings')" title="Settings">⚙ Settings</button>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div id="body-wrapper">
+
+    <!-- Sidebar -->
+    <nav id="sidebar">
+      <div id="sidebar-nav"></div>
+    </nav>
+
+    <!-- Main content -->
+    <main id="main">
+      <div class="loading">Loading…</div>
+    </main>
+
+  </div>
+</div>
+
+<!-- Toast container (injected by app.js) -->
+<div id="toast-container"></div>
+
+<!-- JS -->
+<script src="js/utils.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+
+<!-- Page controllers (all loaded upfront so Alpine finds them on inject) -->
+<script src="js/pages/dashboard.js"></script>
+<script src="js/pages/catalogue.js"></script>
+<script src="js/pages/invoice.js"></script>
+<script src="js/pages/sales.js"></script>
+<script src="js/pages/inventory.js"></script>
+<script src="js/pages/settings.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,195 @@
+/* layout.css — WallBill */
+
+/* ── App shell ── */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* ── Top bar ── */
+#topbar {
+  display: flex;
+  align-items: center;
+  height: var(--topbar-height);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  gap: var(--space-4);
+  flex-shrink: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+
+#topbar .app-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--accent);
+  flex: 1;
+}
+
+#topbar .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+#topbar select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  font-size: 13px;
+  background: var(--bg-subtle);
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* ── Body wrapper ── */
+#body-wrapper {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+#sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) 0;
+  overflow-y: auto;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  font-size: 14px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: none;
+  user-select: none;
+}
+
+.nav-item:hover {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+.nav-item.active {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-left-color: var(--accent);
+  font-weight: 600;
+}
+
+.nav-item .nav-icon {
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* ── Main content ── */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg);
+  position: relative;
+}
+
+/* ── Page container ── */
+.page {
+  padding: var(--space-5) var(--space-6);
+  min-height: 100%;
+}
+
+/* ── Page header ── */
+.page-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-5);
+  gap: var(--space-4);
+}
+
+.page-header h1 {
+  font-size: var(--font-heading);
+  font-weight: 600;
+  flex: 1;
+}
+
+/* ── PIN Lock overlay ── */
+#pin-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+#pin-overlay .pin-box {
+  width: 300px;
+  text-align: center;
+}
+
+#pin-overlay h1 {
+  font-size: var(--font-heading);
+  margin-bottom: 4px;
+}
+
+#pin-overlay p {
+  color: var(--text-muted);
+  margin-bottom: var(--space-5);
+}
+
+#pin-overlay .pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+#pin-overlay .pin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  transition: background 0.1s;
+}
+
+#pin-overlay .pin-dot.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#pin-overlay .pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+#pin-overlay .pin-key {
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 16px;
+  font-weight: 500;
+  background: var(--bg-subtle);
+  cursor: pointer;
+}
+
+#pin-overlay .pin-key:hover { background: var(--border); }
+#pin-overlay .pin-error { color: var(--danger); font-size: 13px; min-height: 20px; }

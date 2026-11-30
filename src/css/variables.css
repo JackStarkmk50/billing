@@ -1,0 +1,35 @@
+/* variables.css — WallBill */
+:root {
+  /* Colors */
+  --bg: #FFFFFF;
+  --bg-subtle: #F8F8F8;
+  --border: #E5E5E5;
+  --text: #111111;
+  --text-muted: #6B6B6B;
+  --accent: #0F766E;
+  --accent-hover: #0D6560;
+  --accent-light: #CCFBF1;
+  --danger: #DC2626;
+  --warning: #D97706;
+  --success: #16A34A;
+
+  /* Layout */
+  --sidebar-width: 200px;
+  --topbar-height: 48px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Radius */
+  --radius: 4px;
+  --radius-sm: 2px;
+
+  /* Typography */
+  --font-body: 14px;
+  --font-heading: 20px;
+}

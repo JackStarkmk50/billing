@@ -1,0 +1,330 @@
+<div class="page" x-data="CataloguePage()" x-init="init()" style="display:flex;flex-direction:column;height:100%;">
+  <div class="page-header">
+    <h1>Catalogue</h1>
+    <div class="search-input-wrapper" style="width:260px;">
+      <span class="search-icon">⌕</span>
+      <input
+        type="text"
+        class="form-control"
+        style="padding-left:28px;"
+        placeholder="Search by D.No or name…"
+        x-model="searchQuery"
+        @input="filterDesigns()"
+      />
+    </div>
+    <button class="btn btn-primary" @click="openAddDesignModal()">+ Add Design</button>
+  </div>
+
+  <!-- Main split: left groups (220px) + right designs table -->
+  <div style="display:flex;gap:0;flex:1;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;min-height:420px;">
+    <!-- Groups panel (220px) -->
+    <div class="catalogue-groups" style="width:220px;flex-shrink:0;display:flex;flex-direction:column;">
+      <div style="flex:1;overflow-y:auto;">
+        <div
+          class="group-item"
+          :class="{ active: selectedGroup === null }"
+          @click="selectGroup(null)"
+        >
+          <span>All Designs</span>
+        </div>
+        <template x-for="g in groups" :key="g.id">
+          <div
+            class="group-item"
+            :class="{ active: selectedGroup === g.id }"
+            @click="selectGroup(g.id)"
+          >
+            <span x-text="(g.group_no ? g.group_no + ' — ' : '') + g.name"></span>
+            <span class="group-count" x-text="g.category"></span>
+          </div>
+        </template>
+      </div>
+      <div style="padding:10px;border-top:1px solid var(--border);background:var(--bg);">
+        <button class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;" @click="openAddGroupModal()">
+          + Add Group
+        </button>
+      </div>
+    </div>
+
+    <!-- Designs table area -->
+    <div class="catalogue-designs" style="flex:1;overflow:auto;background:var(--bg);">
+      <div x-show="loading" class="loading">Loading designs…</div>
+
+      <table class="data-table" style="border:none;border-radius:0;" x-show="!loading">
+        <thead>
+          <tr>
+            <th style="width:52px;">Img</th>
+            <th>D.No</th>
+            <th>Name</th>
+            <th style="text-align:right;">Rate</th>
+            <th>Unit</th>
+            <th style="width:130px;text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-if="designs.length === 0">
+            <tr>
+              <td colspan="6" class="empty-state">No designs found. Click "+ Add Design" to add one.</td>
+            </tr>
+          </template>
+          <template x-for="d in designs" :key="d.id">
+            <tr
+              :class="{ selected: selectedDesign && selectedDesign.id === d.id }"
+              @click="openDesign(d)"
+            >
+              <td>
+                <template x-if="primaryThumb(d)">
+                  <img class="thumb" :src="primaryThumb(d)" :alt="d.design_no" />
+                </template>
+                <template x-if="!primaryThumb(d)">
+                  <span class="thumb-placeholder">—</span>
+                </template>
+              </td>
+              <td style="font-weight:600;color:var(--accent);" x-text="d.design_no"></td>
+              <td x-text="d.name"></td>
+              <td style="text-align:right;font-variant-numeric:tabular-nums;" x-text="fmt(d.rate)"></td>
+              <td x-text="d.unit"></td>
+              <td style="text-align:right;" @click.stop>
+                <button class="btn btn-secondary btn-sm" @click="openDesign(d)">Edit</button>
+                <button class="btn btn-danger btn-sm" @click="deleteDesign(d)">Delete</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Slide-in Design Detail Panel (400px) -->
+  <div class="side-panel-backdrop" :class="{ open: !!selectedDesign }" @click="closeDetail()"></div>
+  <div class="side-panel" style="width:400px;" :class="{ open: !!selectedDesign }">
+    <div class="side-panel-header">
+      <h2 x-text="selectedDesign ? ('Design ' + selectedDesign.design_no) : 'Design Details'"></h2>
+      <button class="modal-close" @click="closeDetail()">×</button>
+    </div>
+
+    <div class="side-panel-body" x-show="selectedDesign">
+      <!-- Image Carousel + Upload -->
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <span class="form-label">Images</span>
+          <button class="btn btn-secondary btn-sm" @click="uploadImage()">+ Upload Image</button>
+        </div>
+
+        <template x-if="selectedDesign && selectedDesign.images && selectedDesign.images.length > 0">
+          <div>
+            <div style="border:1px solid var(--border);border-radius:var(--radius);padding:8px;text-align:center;margin-bottom:8px;background:var(--bg-subtle);">
+              <img
+                :src="toImgSrc(selectedDesign.images[activeImageIdx]?.file_path || selectedDesign.images[0]?.file_path)"
+                style="max-height:160px;max-width:100%;object-fit:contain;"
+              />
+            </div>
+            <div class="design-images-carousel" style="min-height:auto;padding:6px 0;border:none;">
+              <template x-for="(img, idx) in selectedDesign.images" :key="img.id">
+                <div style="position:relative;flex-shrink:0;">
+                  <img
+                    :src="toImgSrc(img.thumbnail_path || img.file_path)"
+                    style="height:56px;width:56px;object-fit:cover;"
+                    :style="idx === activeImageIdx ? 'border:2px solid var(--accent);' : ''"
+                    @click="activeImageIdx = idx"
+                  />
+                  <button
+                    @click.stop="deleteImage(img.id)"
+                    title="Delete image"
+                    style="position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:var(--danger);color:#fff;font-size:11px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;"
+                  >×</button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+        <template x-if="!selectedDesign || !selectedDesign.images || selectedDesign.images.length === 0">
+          <div style="border:1px dashed var(--border);padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">
+            No images uploaded yet.
+          </div>
+        </template>
+      </div>
+
+      <!-- Editable fields -->
+      <template x-if="selectedDesign">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">D.No</label>
+              <input type="text" class="form-control" x-model="selectedDesign.design_no" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Group</label>
+              <select class="form-control" x-model="selectedDesign.group_id">
+                <template x-for="g in groups" :key="g.id">
+                  <option :value="g.id" x-text="g.name"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Name</label>
+            <input type="text" class="form-control" x-model="selectedDesign.name" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Rate (₹)</label>
+              <input type="number" step="0.01" class="form-control" x-model="selectedDesign.rate" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Unit</label>
+              <select class="form-control" x-model="selectedDesign.unit">
+                <option value="roll">roll</option>
+                <option value="sqft">sqft</option>
+                <option value="pcs">pcs</option>
+                <option value="mtr">mtr</option>
+                <option value="box">box</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">HSN</label>
+            <input type="text" class="form-control" x-model="selectedDesign.hsn_code" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" rows="2" x-model="selectedDesign.description"></textarea>
+          </div>
+
+          <!-- Stock by branch -->
+          <div>
+            <div class="form-label" style="margin-bottom:6px;">Stock by Branch</div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Branch</th>
+                  <th style="text-align:right;">Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-if="designStock.length === 0">
+                  <tr>
+                    <td colspan="2" style="color:var(--text-muted);font-size:13px;">No stock records.</td>
+                  </tr>
+                </template>
+                <template x-for="s in designStock" :key="s.branch_id">
+                  <tr>
+                    <td x-text="s.branch_name"></td>
+                    <td style="text-align:right;" x-text="s.quantity + ' ' + (selectedDesign.unit || '')"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div class="side-panel-footer">
+      <button class="btn btn-secondary" @click="closeDetail()">Close</button>
+      <button class="btn btn-primary" style="flex:1;justify-content:center;" @click="saveDesign()" :disabled="saving">
+        <span x-text="saving ? 'Saving…' : 'Save Changes'"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Add Design Modal -->
+  <div class="modal-backdrop" x-show="showAddDesignModal" x-cloak @click.self="showAddDesignModal = false">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Add Design</h2>
+        <button class="modal-close" @click="showAddDesignModal = false">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">D.No *</label>
+            <input type="text" class="form-control" x-model="newDesign.design_no" placeholder="e.g. W-101" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Group *</label>
+            <select class="form-control" x-model="newDesign.group_id">
+              <option value="">Select group…</option>
+              <template x-for="g in groups" :key="g.id">
+                <option :value="g.id" x-text="g.name"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Name *</label>
+          <input type="text" class="form-control" x-model="newDesign.name" placeholder="Design name" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Rate (₹)</label>
+            <input type="number" step="0.01" class="form-control" x-model="newDesign.rate" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Unit</label>
+            <select class="form-control" x-model="newDesign.unit">
+              <option value="roll">roll</option>
+              <option value="sqft">sqft</option>
+              <option value="pcs">pcs</option>
+              <option value="mtr">mtr</option>
+              <option value="box">box</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">HSN</label>
+          <input type="text" class="form-control" x-model="newDesign.hsn_code" placeholder="e.g. 4814" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" rows="2" x-model="newDesign.description"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="showAddDesignModal = false">Cancel</button>
+        <button class="btn btn-primary" @click="createDesign()">Add Design</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Group Modal -->
+  <div class="modal-backdrop" x-show="showAddGroupModal" x-cloak @click.self="showAddGroupModal = false">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-header">
+        <h2>Add Catalogue Group</h2>
+        <button class="modal-close" @click="showAddGroupModal = false">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Group No</label>
+          <input type="text" class="form-control" x-model="newGroup.group_no" placeholder="e.g. 01" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Group Name *</label>
+          <input type="text" class="form-control" x-model="newGroup.name" placeholder="e.g. Royal Damask" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select class="form-control" x-model="newGroup.category">
+            <option value="Wallpaper">Wallpaper</option>
+            <option value="Flooring">Flooring</option>
+            <option value="Blinds">Blinds</option>
+            <option value="Wall Panel">Wall Panel</option>
+            <option value="Accessories">Accessories</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="showAddGroupModal = false">Cancel</button>
+        <button class="btn btn-primary" @click="createGroup()">Create Group</button>
+      </div>
+    </div>
+  </div>
+</div>
