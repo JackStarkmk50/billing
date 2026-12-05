@@ -1,6 +1,6 @@
 [package]
 name = "wallbill"
-version = "0.1.0"
+version = "0.1.2"
 description = "Salem Wallpapers Billing Software"
 authors = ["Salem Wallpapers"]
 license = ""
@@ -10,6 +10,14 @@ edition = "2021"
 [lib]
 name = "wallbill_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "wallbill"
+path = "src/main.rs"
+
+[[bin]]
+name = "web"
+path = "src/bin/web.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -33,6 +41,8 @@ printpdf = "0.6"
 reqwest = { version = "0.11", features = ["json", "rustls-tls"], default-features = false }
 log = "0.4"
 env_logger = "0.10"
+axum = "0.7"
+tower-http = { version = "0.5", features = ["fs", "cors"] }
 
 [profile.release]
 panic = "abort"

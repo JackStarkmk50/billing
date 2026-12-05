@@ -78,7 +78,8 @@ function CataloguePage() {
       if (window.__TAURI_INTERNALS__?.convertFileSrc) {
         return window.__TAURI_INTERNALS__.convertFileSrc(path);
       }
-      return 'asset:///' + path.replace(/\\/g, '/');
+      const fname = path.replace(/\\/g, '/').split('/').pop();
+      return '/images/' + encodeURIComponent(fname);
     },
 
     primaryThumb(design) {

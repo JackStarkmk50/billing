@@ -1,6 +1,25 @@
-// api.js — WallBill  (all Tauri invoke wrappers)
+// api.js — WallBill  (dual-mode: Tauri invoke + HTTP /api fallback for web/ngrok)
 
-const invoke = (...args) => window.__TAURI__.core.invoke(...args);
+const getTauriInvoke = () =>
+  window.__TAURI__?.core?.invoke || window.__TAURI_INTERNALS__?.invoke || null;
+
+const isTauri = () => Boolean(getTauriInvoke());
+
+const invoke = async (cmd, args) => {
+  const tauriInvoke = getTauriInvoke();
+  if (tauriInvoke) {
+    return tauriInvoke(cmd, args);
+  }
+  const res = await fetch('/api/' + encodeURIComponent(cmd), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(args || {}),
+  });
+  if (!res.ok) {
+    throw new Error(await res.text());
+  }
+  return res.json();
+};
 
 const API = {
 
@@ -150,7 +169,10 @@ const API = {
     return window.__TAURI__.dialog.save({ filters: filters || [] });
   },
   async openPath(path) {
-    return invoke('open_file', { path });
+    if (isTauri()) {
+      return invoke('open_file', { path });
+    }
+    window.open(path, '_blank');
   },
 };
 

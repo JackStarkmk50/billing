@@ -46,7 +46,7 @@
         <template x-for="b in branches" :key="b.id">
           <th style="text-align:right;" x-text="b.name + ' Stock'"></th>
         </template>
-        <th style="width:170px;text-align:right;">Actions</th>
+        <th style="width:170px;text-align:right;white-space:nowrap;">Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -67,7 +67,7 @@
               x-text="r.branchStocks[b.id] ?? 0"
             ></td>
           </template>
-          <td style="text-align:right;">
+          <td style="text-align:right;white-space:nowrap;">
             <button class="btn btn-secondary btn-sm" @click="openAddStockModal(r.design_id)">+ Stock</button>
             <button class="btn btn-secondary btn-sm" @click="openTransferModal(r.design_id)">Transfer</button>
           </td>

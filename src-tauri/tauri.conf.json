@@ -1,6 +1,6 @@
 {
   "productName": "Salem Wallpapers",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "identifier": "com.salemwallpapers.wallbill",
   "build": {
     "frontendDist": "../src"

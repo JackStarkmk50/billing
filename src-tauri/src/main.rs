@@ -1,12 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
-mod db;
-mod error;
-mod models;
-mod pdf;
-mod state;
-mod sync;
+pub use wallbill_lib::{db, error, models, pdf, state, sync};
 
 use state::AppState;
 use std::sync::Arc;

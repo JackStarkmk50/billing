@@ -79,7 +79,7 @@ const App = (() => {
           overlay.style.display = 'none';
           navigate('dashboard');
         } else {
-          errorEl.textContent = 'Error checking PIN.';
+          errorEl.textContent = 'Error checking PIN: ' + (e?.message || e);
           clear();
         }
       }
@@ -172,8 +172,8 @@ const App = (() => {
         await window[`init_${page}`]({ branchId: currentBranchId });
       }
 
-      // Re-init Alpine on newly injected HTML
-      if (window.Alpine) {
+      // Init Alpine only if MutationObserver hasn't already initialized it
+      if (window.Alpine && main.firstElementChild && !main.firstElementChild._x_dataStack) {
         Alpine.initTree(main);
       }
     } catch (e) {
