@@ -1,7 +1,16 @@
 <div class="page" x-data="DashboardPage()" x-init="init()">
   <div class="page-header">
     <h1>Dashboard</h1>
-    <button class="btn btn-primary" @click="newInvoice()">+ New Invoice</button>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button
+        class="btn btn-secondary"
+        x-show="pendingInvoices.length > 0"
+        @click="showReminderModal = true"
+        style="border-color:var(--danger);color:var(--danger);"
+        x-text="'Pending Payments (' + pendingInvoices.length + ')'"
+      ></button>
+      <button class="btn btn-primary" @click="newInvoice()">+ New Invoice</button>
+    </div>
   </div>
 
   <div x-show="loading" class="loading">Loading dashboard…</div>
@@ -38,7 +47,7 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>Order #</th>
+              <th>No.</th>
               <th>Date</th>
               <th>Customer</th>
               <th style="text-align:right;">Total</th>
@@ -83,6 +92,52 @@
             </div>
           </template>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Payment Reminder Modal -->
+  <div class="modal-backdrop" x-show="showReminderModal" x-cloak @click.self="showReminderModal = false">
+    <div class="modal" style="width:660px;max-width:95vw;">
+      <div class="modal-header">
+        <h2 style="color:var(--danger);" x-text="'Pending Payment Reminders (' + pendingInvoices.length + ')'"></h2>
+        <button class="modal-close" @click="showReminderModal = false">×</button>
+      </div>
+      <div class="modal-body" style="max-height:60vh;overflow-y:auto;">
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">
+          Customers below have an outstanding balance. Send a quick reminder via WhatsApp or copy the message.
+        </p>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Customer</th>
+              <th>Phone</th>
+              <th style="text-align:right;">Balance Due</th>
+              <th style="text-align:right;white-space:nowrap;">Remind</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="inv in pendingInvoices" :key="inv.id">
+              <tr>
+                <td style="font-weight:600;" x-text="'#' + inv.order_form_no"></td>
+                <td>
+                  <div x-text="inv.customer_name"></div>
+                  <div style="font-size:11px;color:var(--text-muted);" x-text="fmtDate(inv.invoice_date)"></div>
+                </td>
+                <td x-text="inv.customer_cell || '—'"></td>
+                <td style="text-align:right;font-weight:600;color:var(--danger);" x-text="fmt(inv.balance)"></td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <button class="btn btn-primary btn-sm" x-show="inv.customer_cell" @click="sendWhatsApp(inv)">WhatsApp</button>
+                  <button class="btn btn-secondary btn-sm" @click="copyReminder(inv)">Copy</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" @click="showReminderModal = false">Dismiss</button>
       </div>
     </div>
   </div>

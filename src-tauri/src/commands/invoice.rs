@@ -183,6 +183,7 @@ pub async fn generate_invoice_pdf(
         });
     }
 
+    let is_quotation = inv.doc_type == "quotation";
     let invoice_data = InvoiceData {
         order_form_no: inv.order_form_no,
         invoice_date: inv.invoice_date,
@@ -201,11 +202,13 @@ pub async fn generate_invoice_pdf(
         advance: inv.advance,
         balance: inv.balance,
         branch,
+        is_quotation,
     };
 
     let exports_dir = state.app_data_dir.join("exports");
     std::fs::create_dir_all(&exports_dir).map_err(|e| e.to_string())?;
-    let output_path = exports_dir.join(format!("invoice_{}.pdf", inv.order_form_no));
+    let prefix = if is_quotation { "quotation" } else { "invoice" };
+    let output_path = exports_dir.join(format!("{}_{}.pdf", prefix, inv.order_form_no));
     let output_str = output_path.to_string_lossy().to_string();
 
     crate::pdf::generate_pdf(&invoice_data, &output_str).map_err(|e| e.to_string())?;
@@ -215,7 +218,8 @@ pub async fn generate_invoice_pdf(
 
 #[tauri::command]
 pub fn open_file(path: String) -> Result<(), String> {
-    if !Path::new(&path).exists() {
+    let is_url = path.starts_with("https://") || path.starts_with("http://");
+    if !is_url && !Path::new(&path).exists() {
         return Err(format!("File not found: {}", path));
     }
     #[cfg(target_os = "windows")]
@@ -233,4 +237,48 @@ pub fn open_file(path: String) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn upload_quotation(
+    state: State<'_, AppState>,
+    invoice_id: String,
+    file_path: String,
+) -> Result<String, String> {
+    let src = Path::new(&file_path);
+    if !src.exists() {
+        return Err("Selected quotation file not found".to_string());
+    }
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("pdf")
+        .to_lowercase();
+    let dir = state.app_data_dir.join("quotations");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let safe_id: String = invoice_id
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let dest_name = format!("quote_{}.{}", safe_id, ext);
+    let dest = dir.join(&dest_name);
+    std::fs::copy(src, &dest).map_err(|e| e.to_string())?;
+    let dest_str = dest.to_string_lossy().to_string();
+
+    let pool = state.pool.lock().await;
+    db::invoice::set_quotation_path(&pool, &invoice_id, &dest_str)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(dest_str)
+}
+
+#[tauri::command]
+pub async fn convert_quotation_to_invoice(
+    state: State<'_, AppState>,
+    invoice_id: String,
+) -> Result<InvoiceWithItems, String> {
+    let pool = state.pool.lock().await;
+    db::invoice::convert_quotation_to_invoice(&pool, &invoice_id)
+        .await
+        .map_err(|e| e.to_string())
 }

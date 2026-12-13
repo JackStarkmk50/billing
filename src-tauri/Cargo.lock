@@ -5963,7 +5963,7 @@ dependencies = [
 
 [[package]]
 name = "wallbill"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "axum",

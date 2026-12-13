@@ -2,22 +2,24 @@
 
 const App = (() => {
 
-  const PAGES = ['dashboard', 'catalogue', 'invoice', 'sales', 'inventory', 'settings'];
+  const PAGES = ['dashboard', 'catalogue', 'quotations', 'invoice', 'sales', 'inventory', 'settings'];
   const NAV_ICONS = {
-    dashboard: '⊞',
-    catalogue: '◧',
-    invoice:   '◻',
-    sales:     '◈',
-    inventory: '◱',
-    settings:  '⚙',
+    dashboard:  '⊞',
+    catalogue:  '◧',
+    quotations: '▤',
+    invoice:    '◻',
+    sales:      '◈',
+    inventory:  '◱',
+    settings:   '⚙',
   };
   const NAV_LABELS = {
-    dashboard: 'Dashboard',
-    catalogue: 'Catalogue',
-    invoice:   'Invoice',
-    sales:     'Sales',
-    inventory: 'Inventory',
-    settings:  'Settings',
+    dashboard:  'Dashboard',
+    catalogue:  'Catalogue',
+    quotations: 'Quotations',
+    invoice:    'Invoice',
+    sales:      'Sales',
+    inventory:  'Inventory',
+    settings:   'Settings',
   };
 
   let currentPage = null;

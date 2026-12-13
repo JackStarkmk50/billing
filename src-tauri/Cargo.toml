@@ -1,6 +1,6 @@
 [package]
 name = "wallbill"
-version = "0.1.2"
+version = "0.1.4"
 description = "Salem Wallpapers Billing Software"
 authors = ["Salem Wallpapers"]
 license = ""

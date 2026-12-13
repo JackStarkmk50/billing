@@ -18,14 +18,14 @@ pub async fn get_dashboard_stats(
     // Today sales
     let today_sales: f64 = if branch_filter.is_empty() {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date = ?",
+            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date = ? AND doc_type = 'invoice'",
         )
         .bind(&today)
         .fetch_one(pool)
         .await?
     } else {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date = ? AND branch_id = ?",
+            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date = ? AND branch_id = ? AND doc_type = 'invoice'",
         )
         .bind(&today)
         .bind(branch_filter)
@@ -36,14 +36,14 @@ pub async fn get_dashboard_stats(
     // Week sales
     let week_sales: f64 = if branch_filter.is_empty() {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ?",
+            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ? AND doc_type = 'invoice'",
         )
         .bind(&week_start)
         .fetch_one(pool)
         .await?
     } else {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ? AND branch_id = ?",
+            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ? AND branch_id = ? AND doc_type = 'invoice'",
         )
         .bind(&week_start)
         .bind(branch_filter)
@@ -54,14 +54,14 @@ pub async fn get_dashboard_stats(
     // Month sales
     let month_sales: f64 = if branch_filter.is_empty() {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ?",
+            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ? AND doc_type = 'invoice'",
         )
         .bind(&month_start)
         .fetch_one(pool)
         .await?
     } else {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ? AND branch_id = ?",
+            "SELECT COALESCE(SUM(total), 0.0) FROM invoices WHERE invoice_date >= ? AND branch_id = ? AND doc_type = 'invoice'",
         )
         .bind(&month_start)
         .bind(branch_filter)
@@ -72,13 +72,13 @@ pub async fn get_dashboard_stats(
     // Outstanding balance
     let total_outstanding: f64 = if branch_filter.is_empty() {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(balance), 0.0) FROM invoices WHERE status != 'paid'",
+            "SELECT COALESCE(SUM(balance), 0.0) FROM invoices WHERE status != 'paid' AND doc_type = 'invoice'",
         )
         .fetch_one(pool)
         .await?
     } else {
         sqlx::query_scalar(
-            "SELECT COALESCE(SUM(balance), 0.0) FROM invoices WHERE status != 'paid' AND branch_id = ?",
+            "SELECT COALESCE(SUM(balance), 0.0) FROM invoices WHERE status != 'paid' AND branch_id = ? AND doc_type = 'invoice'",
         )
         .bind(branch_filter)
         .fetch_one(pool)
@@ -87,13 +87,13 @@ pub async fn get_dashboard_stats(
 
     // Invoice count today
     let invoice_count_today: i64 = if branch_filter.is_empty() {
-        sqlx::query_scalar("SELECT COUNT(*) FROM invoices WHERE invoice_date = ?")
+        sqlx::query_scalar("SELECT COUNT(*) FROM invoices WHERE invoice_date = ? AND doc_type = 'invoice'")
             .bind(&today)
             .fetch_one(pool)
             .await?
     } else {
         sqlx::query_scalar(
-            "SELECT COUNT(*) FROM invoices WHERE invoice_date = ? AND branch_id = ?",
+            "SELECT COUNT(*) FROM invoices WHERE invoice_date = ? AND branch_id = ? AND doc_type = 'invoice'",
         )
         .bind(&today)
         .bind(branch_filter)
@@ -105,6 +105,7 @@ pub async fn get_dashboard_stats(
     let top_rows = sqlx::query(
         "SELECT d.design_no, COALESCE(SUM(ii.amount), 0) AS total_sold
          FROM invoice_items ii
+         JOIN invoices inv ON inv.id = ii.invoice_id AND inv.doc_type = 'invoice'
          JOIN designs d ON d.id = ii.design_id
          WHERE ii.design_id IS NOT NULL
          GROUP BY ii.design_id, d.design_no

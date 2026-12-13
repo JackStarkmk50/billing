@@ -57,13 +57,21 @@ pub async fn create_invoice(pool: &SqlitePool, input: InvoiceInput) -> Result<In
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let order_form_no = get_next_order_no(pool).await?;
-    let status = compute_invoice_status(input.balance, input.advance);
+    let doc_type = match input.doc_type.as_deref() {
+        Some("quotation") => "quotation",
+        _ => "invoice",
+    };
+    let status = if doc_type == "quotation" {
+        "quote"
+    } else {
+        compute_invoice_status(input.balance, input.advance)
+    };
 
     sqlx::query(
         "INSERT INTO invoices (id, order_form_no, branch_id, customer_id, customer_name, customer_address,
          customer_gstin, customer_cell, invoice_date, subtotal, discount, transport, gst_type, gst_rate,
-         gst_amount, total, advance, balance, status, notes, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         gst_amount, total, advance, balance, status, notes, doc_type, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(order_form_no)
@@ -85,6 +93,7 @@ pub async fn create_invoice(pool: &SqlitePool, input: InvoiceInput) -> Result<In
     .bind(input.balance)
     .bind(status)
     .bind(&input.notes)
+    .bind(doc_type)
     .bind(&now)
     .bind(&now)
     .execute(pool)
@@ -113,6 +122,8 @@ pub async fn create_invoice(pool: &SqlitePool, input: InvoiceInput) -> Result<In
         balance: input.balance,
         status: status.to_string(),
         notes: input.notes,
+        quotation_path: None,
+        doc_type: doc_type.to_string(),
         created_at: now.clone(),
         updated_at: now,
     })
@@ -165,7 +176,7 @@ pub async fn get_invoice_by_id(pool: &SqlitePool, id: &str) -> Result<Invoice> {
     let r = sqlx::query(
         "SELECT id, order_form_no, branch_id, customer_id, customer_name, customer_address,
          customer_gstin, customer_cell, invoice_date, subtotal, discount, transport, gst_type,
-         gst_rate, gst_amount, total, advance, balance, status, notes, created_at, updated_at
+         gst_rate, gst_amount, total, advance, balance, status, notes, quotation_path, doc_type, created_at, updated_at
          FROM invoices WHERE id = ?",
     )
     .bind(id)
@@ -193,6 +204,8 @@ pub async fn get_invoice_by_id(pool: &SqlitePool, id: &str) -> Result<Invoice> {
         balance: r.get("balance"),
         status: r.get("status"),
         notes: r.get("notes"),
+        quotation_path: r.get("quotation_path"),
+        doc_type: r.get("doc_type"),
         created_at: r.get("created_at"),
         updated_at: r.get("updated_at"),
     })
@@ -248,6 +261,8 @@ pub async fn get_invoice(pool: &SqlitePool, id: String) -> Result<InvoiceWithIte
         balance: inv.balance,
         status: inv.status,
         notes: inv.notes,
+        quotation_path: inv.quotation_path,
+        doc_type: inv.doc_type,
         created_at: inv.created_at,
         updated_at: inv.updated_at,
         items,
@@ -257,9 +272,19 @@ pub async fn get_invoice(pool: &SqlitePool, id: String) -> Result<InvoiceWithIte
 
 pub async fn list_invoices(pool: &SqlitePool, filter: InvoiceFilter) -> Result<Vec<InvoiceSummary>> {
     let mut qb = QueryBuilder::<Sqlite>::new(
-        "SELECT id, order_form_no, branch_id, customer_name, invoice_date, total, balance, status
+        "SELECT id, order_form_no, branch_id, customer_name, customer_cell, invoice_date, total, balance, status, quotation_path, doc_type
          FROM invoices WHERE 1=1",
     );
+
+    let effective_doc_type = filter
+        .doc_type
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("invoice");
+    if effective_doc_type != "all" {
+        qb.push(" AND doc_type = ");
+        qb.push_bind(effective_doc_type.to_string());
+    }
 
     let filters = [
         (" AND invoice_date >= ", &filter.date_from),
@@ -288,12 +313,47 @@ pub async fn list_invoices(pool: &SqlitePool, filter: InvoiceFilter) -> Result<V
             order_form_no: r.get("order_form_no"),
             branch_id: r.get("branch_id"),
             customer_name: r.get("customer_name"),
+            customer_cell: r.get("customer_cell"),
             invoice_date: r.get("invoice_date"),
             total: r.get("total"),
             balance: r.get("balance"),
             status: r.get("status"),
+            quotation_path: r.get("quotation_path"),
+            doc_type: r.get("doc_type"),
         })
         .collect())
+}
+
+pub async fn convert_quotation_to_invoice(pool: &SqlitePool, id: &str) -> Result<InvoiceWithItems> {
+    let q = get_invoice_by_id(pool, id).await?;
+    let status = compute_invoice_status(q.balance, q.advance);
+    let now = Utc::now().to_rfc3339();
+    let today = Utc::now().format("%Y-%m-%d").to_string();
+    sqlx::query(
+        "UPDATE invoices SET doc_type = 'invoice', status = ?, invoice_date = ?, updated_at = ? WHERE id = ?",
+    )
+    .bind(status)
+    .bind(today)
+    .bind(now)
+    .bind(id)
+    .execute(pool)
+    .await?;
+    get_invoice(pool, id.to_string()).await
+}
+
+pub async fn set_quotation_path(
+    pool: &SqlitePool,
+    invoice_id: &str,
+    quotation_path: &str,
+) -> Result<bool> {
+    let now = Utc::now().to_rfc3339();
+    let res = sqlx::query("UPDATE invoices SET quotation_path = ?, updated_at = ? WHERE id = ?")
+        .bind(quotation_path)
+        .bind(now)
+        .bind(invoice_id)
+        .execute(pool)
+        .await?;
+    Ok(res.rows_affected() > 0)
 }
 
 pub async fn delete_invoice(pool: &SqlitePool, id: String) -> Result<bool> {

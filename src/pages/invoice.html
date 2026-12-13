@@ -1,15 +1,25 @@
 <div class="page" x-data="InvoicePage()" x-init="init()" @click="showCustomerDropdown = false; activePickerRow = null;">
   <div class="invoice-layout">
     <div class="page-header">
-      <h1 x-text="editingId ? ('Edit Invoice #' + orderNo) : 'New Invoice'"></h1>
-      <button class="btn btn-secondary btn-sm" x-show="editingId" @click="resetNew()">+ Start New</button>
+      <h1 x-text="docType === 'quotation' ? (editingId ? 'Edit Quotation Q-' + orderNo : 'New Quotation') : (editingId ? 'Edit Invoice #' + orderNo : 'New Invoice')"></h1>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary btn-sm" x-show="docType === 'quotation' && editingId" @click="convertCurrentToInvoice()">→ Convert to Invoice</button>
+        <button class="btn btn-secondary btn-sm" x-show="editingId" @click="resetNew()">+ Start New</button>
+      </div>
     </div>
 
-    <!-- Top section: Order Form # | Date -->
+    <!-- Top section: Invoice # | Date -->
     <div style="display:flex;gap:16px;align-items:flex-end;margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-subtle);">
       <div class="form-group" style="width:180px;">
-        <label class="form-label">Order Form #</label>
-        <input type="text" class="form-control" :value="orderNo" readonly style="background:var(--bg);font-weight:600;" />
+        <label class="form-label">Type</label>
+        <select class="form-control" x-model="docType" style="background:var(--bg);font-weight:600;" :disabled="!!editingId">
+          <option value="invoice">Invoice</option>
+          <option value="quotation">Quotation</option>
+        </select>
+      </div>
+      <div class="form-group" style="width:180px;">
+        <label class="form-label" x-text="docType === 'quotation' ? 'Quote #' : 'Invoice #'"></label>
+        <input type="text" class="form-control" :value="docType === 'quotation' ? ('Q-' + orderNo) : orderNo" readonly style="background:var(--bg);font-weight:600;" />
       </div>
       <div class="form-group" style="width:180px;">
         <label class="form-label">Date</label>
@@ -67,7 +77,6 @@
         <tr>
           <th style="width:44px;">S.No</th>
           <th>Description</th>
-          <th style="width:90px;">HSN</th>
           <th style="width:80px;text-align:right;">Qty</th>
           <th style="width:105px;text-align:right;">Rate (₹)</th>
           <th style="width:115px;text-align:right;">Amount (₹)</th>
@@ -126,9 +135,6 @@
               </div>
             </td>
             <td>
-              <input type="text" class="cell-input" placeholder="HSN" x-model="item.hsn" />
-            </td>
-            <td>
               <input
                 type="number"
                 step="0.01"
@@ -157,7 +163,7 @@
 
         <!-- "+ Add Item" row -->
         <tr>
-          <td colspan="7" style="padding:8px 10px;background:var(--bg-subtle);">
+          <td colspan="6" style="padding:8px 10px;background:var(--bg-subtle);">
             <div x-show="!showAddPicker" style="display:flex;gap:12px;align-items:center;">
               <button class="btn btn-secondary btn-sm" @click="openAddPicker()">+ Add Item</button>
               <button class="btn-link" @click="addItem()">+ Blank Free-Text Row</button>
@@ -202,10 +208,13 @@
 
     <!-- Footer: Notes (left) + Totals (right) -->
     <div class="invoice-footer">
-      <div style="flex:1;max-width:320px;">
+      <div style="flex:1;max-width:340px;display:flex;flex-direction:column;gap:8px;">
         <div class="form-group">
           <label class="form-label">Notes (optional)</label>
           <textarea class="form-control" rows="3" placeholder="Delivery note, remarks…" x-model="notes"></textarea>
+        </div>
+        <div style="padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-light);border-radius:var(--radius-sm);font-size:12px;font-weight:600;color:var(--text);">
+          Note : Upto 75% min advance
         </div>
       </div>
 
@@ -287,7 +296,7 @@
     <div class="invoice-actions">
       <button class="btn btn-secondary" @click="saveDraft()" :disabled="saving">Save Draft</button>
       <button class="btn btn-secondary" @click="openPreview()">Preview</button>
-      <button class="btn btn-primary" @click="printPdf()" :disabled="saving">Save &amp; Print PDF</button>
+      <button class="btn btn-primary" @click="printPdf()" :disabled="saving" x-text="docType === 'quotation' ? 'Save & Print Quotation PDF' : 'Save & Print PDF'"></button>
     </div>
   </div>
 
@@ -295,7 +304,7 @@
   <div class="modal-backdrop" x-show="showPreviewModal" x-cloak @click.self="showPreviewModal = false">
     <div class="modal" style="width:640px;">
       <div class="modal-header">
-        <h2 x-text="'Invoice Preview — Order #' + orderNo"></h2>
+        <h2 x-text="'Invoice Preview — #' + orderNo"></h2>
         <button class="modal-close" @click="showPreviewModal = false">×</button>
       </div>
       <div class="modal-body" style="font-size:13px;">
@@ -306,7 +315,7 @@
             <div style="color:var(--text-muted);" x-text="'Ph: ' + companyInfo.company_phone + (companyInfo.company_gstin ? ' | GSTIN: ' + companyInfo.company_gstin : '')"></div>
           </div>
           <div style="text-align:right;">
-            <div><strong>Order #:</strong> <span x-text="orderNo"></span></div>
+            <div><strong>No:</strong> <span x-text="orderNo"></span></div>
             <div><strong>Date:</strong> <span x-text="fmtDate(invoiceDate)"></span></div>
           </div>
         </div>
@@ -322,7 +331,6 @@
             <tr>
               <th>#</th>
               <th>Description</th>
-              <th>HSN</th>
               <th style="text-align:right;">Qty</th>
               <th style="text-align:right;">Rate</th>
               <th style="text-align:right;">Amount</th>
@@ -336,7 +344,6 @@
                   <div x-text="it.description"></div>
                   <div x-show="it.design_no" style="font-size:11px;color:var(--text-muted);" x-text="it.design_no"></div>
                 </td>
-                <td x-text="it.hsn || '—'"></td>
                 <td style="text-align:right;" x-text="it.qty"></td>
                 <td style="text-align:right;" x-text="fmt(it.rate)"></td>
                 <td style="text-align:right;" x-text="fmt(it.amount)"></td>
@@ -353,6 +360,10 @@
           <div class="totals-row total-row"><span class="totals-label">Total</span><span class="totals-value" x-text="fmt(total)"></span></div>
           <div class="totals-row"><span class="totals-label">Advance</span><span class="totals-value" x-text="fmt(advance)"></span></div>
           <div class="totals-row total-row"><span class="totals-label">Balance</span><span class="totals-value" x-text="fmt(balance)"></span></div>
+        </div>
+        <div style="margin-top:10px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-light);font-size:12px;display:flex;justify-content:space-between;align-items:center;">
+          <strong>Note : Upto 75% min advance</strong>
+          <span style="color:var(--text-muted);">https://salemwallpapers.com/</span>
         </div>
       </div>
       <div class="modal-footer">

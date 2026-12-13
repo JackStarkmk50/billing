@@ -1,0 +1,43 @@
+<div class="page" x-data="QuotationsPage()" x-init="init()">
+  <div class="page-header">
+    <h1>Quotations</h1>
+    <button class="btn btn-primary" @click="newQuotation()">+ New Quotation</button>
+  </div>
+
+  <div x-show="loading" class="loading">Loading quotations…</div>
+
+  <table class="data-table" x-show="!loading">
+    <thead>
+      <tr>
+        <th>Quote #</th>
+        <th>Date</th>
+        <th>Customer</th>
+        <th>Phone</th>
+        <th style="text-align:right;">Total</th>
+        <th style="width:270px;text-align:right;white-space:nowrap;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <template x-if="quotations.length === 0">
+        <tr>
+          <td colspan="6" class="empty-state">No quotations yet. Click "+ New Quotation" to create one.</td>
+        </tr>
+      </template>
+      <template x-for="q in quotations" :key="q.id">
+        <tr>
+          <td style="font-weight:600;color:var(--accent);" x-text="'Q-' + q.order_form_no"></td>
+          <td x-text="fmtDate(q.invoice_date)"></td>
+          <td x-text="q.customer_name"></td>
+          <td x-text="q.customer_cell || '—'"></td>
+          <td style="text-align:right;font-variant-numeric:tabular-nums;" x-text="fmt(q.total)"></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-secondary btn-sm" @click="editQuotation(q.id)">Edit</button>
+            <button class="btn btn-secondary btn-sm" @click="printPdf(q.id)">PDF</button>
+            <button class="btn btn-primary btn-sm" @click="convertToInvoice(q)">→ Invoice</button>
+            <button class="btn btn-danger btn-sm" @click="deleteQuotation(q)">×</button>
+          </td>
+        </tr>
+      </template>
+    </tbody>
+  </table>
+</div>

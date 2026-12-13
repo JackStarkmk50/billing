@@ -69,6 +69,8 @@ fn main() {
             commands::invoice::get_payments,
             commands::invoice::generate_invoice_pdf,
             commands::invoice::open_file,
+            commands::invoice::upload_quotation,
+            commands::invoice::convert_quotation_to_invoice,
             // Inventory
             commands::inventory::get_inventory,
             commands::inventory::add_stock,

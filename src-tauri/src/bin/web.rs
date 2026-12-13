@@ -286,6 +286,7 @@ async fn handle_api(
                     date_from: None,
                     date_to: None,
                     customer_id: None,
+                    doc_type: None,
                 });
             ok_json(
                 db::invoice::list_invoices(&pool, filters)
@@ -384,6 +385,7 @@ async fn handle_api(
                 });
             }
 
+            let is_quotation = inv.doc_type == "quotation";
             let invoice_data = InvoiceData {
                 order_form_no: inv.order_form_no,
                 invoice_date: inv.invoice_date,
@@ -402,11 +404,13 @@ async fn handle_api(
                 advance: inv.advance,
                 balance: inv.balance,
                 branch,
+                is_quotation,
             };
 
             let exports_dir = state.app_data_dir.join("exports");
             std::fs::create_dir_all(&exports_dir).map_err(err_resp)?;
-            let file_name = format!("invoice_{}.pdf", inv.order_form_no);
+            let prefix = if is_quotation { "quotation" } else { "invoice" };
+            let file_name = format!("{}_{}.pdf", prefix, inv.order_form_no);
             let output_path = exports_dir.join(&file_name);
             let output_str = output_path.to_string_lossy().to_string();
 
@@ -531,6 +535,44 @@ async fn handle_api(
             )
         }
 
+        "upload_quotation_base64" => {
+            use base64::Engine;
+            let invoice_id = args["invoiceId"].as_str().unwrap_or_default().to_string();
+            let file_name = args["fileName"].as_str().unwrap_or("quote.pdf");
+            let data_b64 = args["dataBase64"].as_str().unwrap_or_default();
+            let ext = Path::new(file_name)
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("pdf")
+                .to_lowercase();
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(data_b64)
+                .map_err(err_resp)?;
+            let dir = state.app_data_dir.join("quotations");
+            std::fs::create_dir_all(&dir).map_err(err_resp)?;
+            let safe_id: String = invoice_id
+                .chars()
+                .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
+                .collect();
+            let dest_name = format!("quote_{}.{}", safe_id, ext);
+            let dest = dir.join(&dest_name);
+            std::fs::write(&dest, &bytes).map_err(err_resp)?;
+            let dest_str = dest.to_string_lossy().to_string();
+            db::invoice::set_quotation_path(&pool, &invoice_id, &dest_str)
+                .await
+                .map_err(err_resp)?;
+            ok_json(format!("/quotations/{}", dest_name))
+        }
+
+        "convert_quotation_to_invoice" => {
+            let invoice_id = args["invoiceId"].as_str().unwrap_or_default().to_string();
+            ok_json(
+                db::invoice::convert_quotation_to_invoice(&pool, &invoice_id)
+                    .await
+                    .map_err(err_resp)?,
+            )
+        }
+
         // ── Sync status stub ──────────────────────────────────────────
         "get_sync_status" => ok_json(json!({
             "sync_enabled": false,
@@ -609,6 +651,8 @@ async fn main() {
 
     let images_dir = app_data_dir.join("images");
     std::fs::create_dir_all(&images_dir).ok();
+    let quotations_dir = app_data_dir.join("quotations");
+    std::fs::create_dir_all(&quotations_dir).ok();
 
     let state = Arc::new(AppState {
         pool: Arc::new(tokio::sync::Mutex::new(pool)),
@@ -623,6 +667,7 @@ async fn main() {
         .route("/api/:cmd", post(handle_api))
         .route("/api/pdf/:filename", get(serve_pdf))
         .nest_service("/images", ServeDir::new(images_dir))
+        .nest_service("/quotations", ServeDir::new(quotations_dir))
         .fallback_service(ServeDir::new(frontend_dir))
         .layer(CorsLayer::permissive())
         .with_state(state);

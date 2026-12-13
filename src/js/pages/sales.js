@@ -119,6 +119,54 @@ function SalesPage() {
       }
     },
 
+    async viewQuotation(path) {
+      try {
+        await API.openPath(path);
+      } catch (e) {
+        WBUtils.showToast('Failed to open quotation: ' + e, 'error');
+      }
+    },
+
+    async uploadQuotation(inv) {
+      try {
+        if (window.__TAURI__?.dialog?.open) {
+          const selected = await window.__TAURI__.dialog.open({
+            multiple: false,
+            filters: [{ name: 'Quotation', extensions: ['pdf', 'png', 'jpg', 'jpeg'] }],
+          });
+          if (!selected) return;
+          const filePath = Array.isArray(selected) ? selected[0] : selected;
+          await API.uploadQuotation(inv.id, filePath);
+          WBUtils.showToast('Quotation uploaded', 'success');
+          await this.applyFilters();
+          return;
+        }
+        // Web / ngrok fallback: browser file picker -> base64 upload
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.pdf,.png,.jpg,.jpeg';
+        input.onchange = async () => {
+          const file = input.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async () => {
+            const b64 = String(reader.result).split(',')[1] || '';
+            try {
+              await API.uploadQuotationBase64(inv.id, file.name, b64);
+              WBUtils.showToast('Quotation uploaded', 'success');
+              await this.applyFilters();
+            } catch (err) {
+              WBUtils.showToast('Upload failed: ' + err, 'error');
+            }
+          };
+          reader.readAsDataURL(file);
+        };
+        input.click();
+      } catch (e) {
+        WBUtils.showToast('Failed to upload quotation: ' + e, 'error');
+      }
+    },
+
     async deleteInvoice(inv) {
       const ok = await WBUtils.showConfirm(
         `Delete Invoice <strong>#${inv.order_form_no}</strong> (${inv.customer_name})?`,

@@ -28,6 +28,7 @@ pub struct InvoiceData {
     pub advance: f64,
     pub balance: f64,
     pub branch: BranchData,
+    pub is_quotation: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -58,14 +59,12 @@ const PAGE_H: f32 = 297.0;
 const MARGIN: f32 = 10.0;
 const INNER_W: f32 = PAGE_W - 2.0 * MARGIN; // 190mm
 
-// Column x positions (from left margin)
+// Column x positions (from left margin) — HSN removed, width given to Product Description
 const COL_SNO_X: f32 = MARGIN;
 const COL_SNO_W: f32 = 12.0;
 const COL_DESC_X: f32 = COL_SNO_X + COL_SNO_W;
-const COL_DESC_W: f32 = 68.0;
-const COL_HSN_X: f32 = COL_DESC_X + COL_DESC_W;
-const COL_HSN_W: f32 = 22.0;
-const COL_QTY_X: f32 = COL_HSN_X + COL_HSN_W;
+const COL_DESC_W: f32 = 90.0;
+const COL_QTY_X: f32 = COL_DESC_X + COL_DESC_W;
 const COL_QTY_W: f32 = 25.0;
 const COL_RATE_X: f32 = COL_QTY_X + COL_QTY_W;
 const COL_RATE_W: f32 = 25.0;
@@ -356,46 +355,64 @@ fn draw_header(
     layer: &PdfLayerReference,
     font: &IndirectFontRef,
     bold: &IndirectFontRef,
+    is_quotation: bool,
 ) -> f32 {
     let top = PAGE_H - MARGIN; // 287mm from bottom
-    let header_bot = top - 56.0; // header occupies 56mm
+    let header_bot = top - 58.0; // header occupies 58mm
+
+    // Subtle gold brand accent bar along the very top
+    layer.set_fill_color(Color::Rgb(Rgb::new(0.71, 0.45, 0.09, None)));
+    let bar_pts = vec![
+        (Point::new(Mm(MARGIN), Mm(top)), false),
+        (Point::new(Mm(TABLE_RIGHT), Mm(top)), false),
+        (Point::new(Mm(TABLE_RIGHT), Mm(top - 2.0)), false),
+        (Point::new(Mm(MARGIN), Mm(top - 2.0)), false),
+    ];
+    layer.add_polygon(Polygon {
+        rings: vec![bar_pts],
+        mode: PolygonMode::Fill,
+        winding_order: WindingOrder::NonZero,
+    });
+    layer.set_fill_color(Color::Rgb(Rgb::new(0.0, 0.0, 0.0, None)));
 
     // Outer border for header
-    draw_rect(layer, MARGIN, top, INNER_W, 56.0);
+    draw_rect(layer, MARGIN, top, INNER_W, 58.0);
 
-    // ── Top bar: GSTIN left, ORDER FORM center, Phones right ──
-    let y1 = top - 5.0;
+    // ── Top bar: GSTIN left, QUOTATION (if quote) center, Phones right ──
+    let y1 = top - 6.0;
     text(layer, bold, FS_SMALL, MARGIN + 2.0, y1, &format!("GSTIN: {GSTIN}"));
-    text_center(layer, bold, 9.5, MARGIN, TABLE_RIGHT, y1, "ORDER FORM");
+    if is_quotation {
+        text_center(layer, bold, 10.0, MARGIN, TABLE_RIGHT, y1, "QUOTATION");
+    }
     text_right(layer, font, FS_SMALL, TABLE_RIGHT - 2.0, y1, &format!("HO: {PHONE_HO}"));
 
-    let y2 = top - 9.0;
+    let y2 = top - 10.0;
     text_right(layer, font, FS_SMALL, TABLE_RIGHT - 2.0, y2, &format!("    {PHONE_HO2}"));
 
-    let y3 = top - 13.0;
+    let y3 = top - 14.0;
     text_right(layer, font, FS_SMALL, TABLE_RIGHT - 2.0, y3, &format!("BO: {PHONE_BO}"));
 
-    // ── Embedded Logo (left side, cleanly inside header) ──
-    let _ = embed_image_bytes(layer, LOGO_PNG_BYTES, MARGIN + 3.0, top - 27.0, 34.0, 16.0);
+    // ── Embedded Logo (bigger: 48x22mm, cleanly inside header) ──
+    let _ = embed_image_bytes(layer, LOGO_PNG_BYTES, MARGIN + 2.5, top - 30.0, 48.0, 22.0);
 
-    // ── Company name centered (offset slightly right of logo if needed, or full width) ──
-    let y_name = top - 19.5;
-    text_center(layer, bold, FS_TITLE, MARGIN + 20.0, TABLE_RIGHT - 20.0, y_name, COMPANY_NAME);
+    // ── Company name centered (offset right of bigger logo) ──
+    let y_name = top - 20.5;
+    text_center(layer, bold, FS_TITLE, MARGIN + 34.0, TABLE_RIGHT - 22.0, y_name, COMPANY_NAME);
 
     // ── Tagline ──
-    let y_tag = top - 28.0;
+    let y_tag = top - 33.5;
     text_center(layer, bold, FS_SMALL, MARGIN, TABLE_RIGHT, y_tag, TAGLINE);
 
     // ── HO Address ──
-    let y_ho = top - 35.0;
+    let y_ho = top - 40.0;
     text_center(layer, font, FS_SMALL, MARGIN, TABLE_RIGHT, y_ho, HO_ADDR);
 
     // ── BO Address ──
-    let y_bo = top - 40.5;
+    let y_bo = top - 45.5;
     text_center(layer, font, FS_SMALL, MARGIN, TABLE_RIGHT, y_bo, BO_ADDR);
 
     // ── Email / Website ──
-    let y_email = top - 46.5;
+    let y_email = top - 51.0;
     text_center(layer, font, FS_SMALL, MARGIN, TABLE_RIGHT, y_email, EMAIL_WEB);
 
     // ── Separator ──
@@ -419,10 +436,15 @@ fn draw_customer_info(
     let section_h = 32.0;
     let bot = top - section_h;
 
-    // ── Order Form No + Date on same line ──
+    // ── Invoice/Quote No + Date on same line ──
     let y1 = top - 5.0;
-    text(layer, font, FS_NORMAL, MARGIN + 1.0, y1, "Order Form No:");
-    text(layer, bold, FS_NORMAL, MARGIN + 32.0, y1, &data.order_form_no.to_string());
+    if data.is_quotation {
+        text(layer, font, FS_NORMAL, MARGIN + 1.0, y1, "Quote No:");
+        text(layer, bold, FS_NORMAL, MARGIN + 18.0, y1, &format!("Q-{}", data.order_form_no));
+    } else {
+        text(layer, font, FS_NORMAL, MARGIN + 1.0, y1, "No:");
+        text(layer, bold, FS_NORMAL, MARGIN + 10.0, y1, &data.order_form_no.to_string());
+    }
     text_right(
         layer,
         font,
@@ -475,8 +497,8 @@ fn draw_table_header(
 ) -> f32 {
     let bot = top - TABLE_HEADER_H;
 
-    // Subtle shaded header background
-    layer.set_fill_color(Color::Rgb(Rgb::new(0.94, 0.95, 0.97, None)));
+    // Subtle warm gold-tinted header background (matching Salem Wallpapers logo)
+    layer.set_fill_color(Color::Rgb(Rgb::new(0.99, 0.96, 0.90, None)));
     let bg_pts = vec![
         (Point::new(Mm(MARGIN), Mm(top)), false),
         (Point::new(Mm(TABLE_RIGHT), Mm(top)), false),
@@ -493,9 +515,8 @@ fn draw_table_header(
     // Header border
     draw_rect(layer, MARGIN, top, INNER_W, TABLE_HEADER_H);
 
-    // Column vertical dividers
+    // Column vertical dividers (HSN column removed)
     vline(layer, COL_DESC_X, top, bot);
-    vline(layer, COL_HSN_X, top, bot);
     vline(layer, COL_QTY_X, top, bot);
     vline(layer, COL_RATE_X, top, bot);
     vline(layer, COL_AMT_X, top, bot);
@@ -503,8 +524,7 @@ fn draw_table_header(
     let y_text = bot + TABLE_HEADER_H / 2.0 - 1.5;
 
     text_center(layer, bold, FS_TABLE, COL_SNO_X, COL_DESC_X, y_text, "S.No");
-    text_center(layer, bold, FS_TABLE, COL_DESC_X, COL_HSN_X, y_text, "Product Description");
-    text_center(layer, bold, FS_TABLE, COL_HSN_X, COL_QTY_X, y_text, "HSN No.");
+    text_center(layer, bold, FS_TABLE, COL_DESC_X, COL_QTY_X, y_text, "Product Description");
     text_center(layer, bold, FS_TABLE, COL_QTY_X, COL_RATE_X, y_text, "Qty.");
     text_center(layer, bold, FS_TABLE, COL_RATE_X, COL_AMT_X, y_text, "Rate");
     text_center(layer, bold, FS_TABLE, COL_AMT_X, TABLE_RIGHT, y_text, "Amount Rs.");
@@ -561,9 +581,8 @@ fn draw_items_table(
         vline(&ctx.current_layer, MARGIN, row_top, row_bot);
         // Right border
         vline(&ctx.current_layer, TABLE_RIGHT, row_top, row_bot);
-        // Column dividers
+        // Column dividers (HSN removed)
         vline(&ctx.current_layer, COL_DESC_X, row_top, row_bot);
-        vline(&ctx.current_layer, COL_HSN_X, row_top, row_bot);
         vline(&ctx.current_layer, COL_QTY_X, row_top, row_bot);
         vline(&ctx.current_layer, COL_RATE_X, row_top, row_bot);
         vline(&ctx.current_layer, COL_AMT_X, row_top, row_bot);
@@ -602,19 +621,6 @@ fn draw_items_table(
             if let Err(e) = embed_image(&ctx.current_layer, img_path, img_x, img_y_bottom, IMG_W, IMG_H) {
                 log::warn!("Could not embed image {}: {}", img_path, e);
             }
-        }
-
-        // ── HSN ──
-        if let Some(ref hsn) = item.hsn_code {
-            text_center(
-                &ctx.current_layer,
-                font,
-                FS_TABLE,
-                COL_HSN_X,
-                COL_QTY_X,
-                sno_y,
-                hsn,
-            );
         }
 
         // ── Qty + Unit ──
@@ -672,10 +678,9 @@ fn draw_totals(
     let totals_top = MARGIN + 90.0;
     let footer_top = MARGIN + 48.0;
 
-    // Extend table column dividers from last item row down to totals_top
+    // Extend table column dividers from last item row down to totals_top (HSN removed)
     if table_bottom > totals_top {
         vline(layer, COL_DESC_X, table_bottom, totals_top);
-        vline(layer, COL_HSN_X, table_bottom, totals_top);
         vline(layer, COL_QTY_X, table_bottom, totals_top);
         vline(layer, COL_RATE_X, table_bottom, totals_top);
         vline(layer, COL_AMT_X, table_bottom, totals_top);
@@ -687,14 +692,27 @@ fn draw_totals(
     let block_left = TABLE_RIGHT - 72.0;
     vline(layer, block_left, totals_top, footer_top);
 
-    // Left side of totals box: Branch + Terms
+    // Left side of totals box: Branch + Note + Terms + Reference Link
     text(layer, bold, FS_SMALL, MARGIN + 2.0, totals_top - 5.0, &format!("Branch: {}", data.branch.name));
     if !data.branch.address.is_empty() {
         let addr_short = truncate_text(&data.branch.address, 110.0, FS_SMALL);
         text(layer, font, FS_SMALL, MARGIN + 2.0, totals_top - 9.5, &addr_short);
     }
-    text(layer, font, FS_SMALL, MARGIN + 2.0, footer_top + 9.0, "Terms: Goods once sold will not be taken back.");
-    text(layer, font, FS_SMALL, MARGIN + 2.0, footer_top + 4.5, "Subject to Salem Jurisdiction.");
+    text(layer, bold, 8.0, MARGIN + 2.0, footer_top + 18.0, "Note : Upto 75% min advance");
+    text(layer, font, FS_SMALL, MARGIN + 2.0, footer_top + 12.5, "Terms: Goods once sold will not be taken back.");
+    text(
+        layer,
+        font,
+        FS_SMALL,
+        MARGIN + 2.0,
+        footer_top + 8.0,
+        if data.is_quotation {
+            "This is a quotation, not a tax invoice."
+        } else {
+            "Subject to Salem Jurisdiction."
+        },
+    );
+    text(layer, font, FS_SMALL, MARGIN + 2.0, footer_top + 3.5, "Reference: https://salemwallpapers.com/");
 
     // Right side: Totals values
     let label_x = block_left + 2.5;
@@ -867,7 +885,7 @@ pub fn generate_pdf(data: &InvoiceData, output_path: &str) -> Result<(), Box<dyn
     draw_rect(&layer, MARGIN, PAGE_H - MARGIN, INNER_W, PAGE_H - 2.0 * MARGIN);
 
     // ── Draw Header ──
-    let header_bot = draw_header(&layer, &font, &bold);
+    let header_bot = draw_header(&layer, &font, &bold, data.is_quotation);
 
     // ── Draw Customer Info ──
     let cust_bot = draw_customer_info(&layer, &font, &bold, data, header_bot);

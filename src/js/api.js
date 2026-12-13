@@ -1,5 +1,5 @@
 // api.js — WallBill  (dual-mode: Tauri invoke + HTTP /api fallback for web/ngrok)
-
+(() => {
 const getTauriInvoke = () =>
   window.__TAURI__?.core?.invoke || window.__TAURI_INTERNALS__?.invoke || null;
 
@@ -99,6 +99,15 @@ const API = {
   async generateInvoicePdf(invoiceId) {
     return invoke('generate_invoice_pdf', { invoiceId });
   },
+  async uploadQuotation(invoiceId, filePath) {
+    return invoke('upload_quotation', { invoiceId, filePath });
+  },
+  async uploadQuotationBase64(invoiceId, fileName, dataBase64) {
+    return invoke('upload_quotation_base64', { invoiceId, fileName, dataBase64 });
+  },
+  async convertQuotation(invoiceId) {
+    return invoke('convert_quotation_to_invoice', { invoiceId });
+  },
   async deleteInvoice(invoiceId) {
     return invoke('delete_invoice', { invoiceId });
   },
@@ -172,8 +181,14 @@ const API = {
     if (isTauri()) {
       return invoke('open_file', { path });
     }
+    if (path && !path.startsWith('/') && !path.startsWith('http://') && !path.startsWith('https://')) {
+      const fname = path.replace(/\\/g, '/').split('/').pop();
+      window.open('/quotations/' + encodeURIComponent(fname), '_blank');
+      return;
+    }
     window.open(path, '_blank');
   },
 };
 
 window.API = API;
+})();

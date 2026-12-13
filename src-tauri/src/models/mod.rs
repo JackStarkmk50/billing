@@ -114,6 +114,8 @@ pub struct Invoice {
     pub balance: f64,
     pub status: String,
     pub notes: Option<String>,
+    pub quotation_path: Option<String>,
+    pub doc_type: String,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -140,6 +142,8 @@ pub struct InvoiceWithItems {
     pub balance: f64,
     pub status: String,
     pub notes: Option<String>,
+    pub quotation_path: Option<String>,
+    pub doc_type: String,
     pub created_at: String,
     pub updated_at: String,
     pub items: Vec<InvoiceItem>,
@@ -152,10 +156,13 @@ pub struct InvoiceSummary {
     pub order_form_no: i64,
     pub branch_id: String,
     pub customer_name: String,
+    pub customer_cell: Option<String>,
     pub invoice_date: String,
     pub total: f64,
     pub balance: f64,
     pub status: String,
+    pub quotation_path: Option<String>,
+    pub doc_type: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -177,6 +184,8 @@ pub struct InvoiceInput {
     pub advance: f64,
     pub balance: f64,
     pub notes: Option<String>,
+    #[serde(default)]
+    pub doc_type: Option<String>,
     pub items: Vec<InvoiceItemInput>,
 }
 
@@ -187,6 +196,8 @@ pub struct InvoiceFilter {
     pub branch_id: Option<String>,
     pub customer_id: Option<String>,
     pub status: Option<String>,
+    #[serde(default)]
+    pub doc_type: Option<String>,
 }
 
 // ─── Customer ──────────────────────────────────────────────────────────────

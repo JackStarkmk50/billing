@@ -1,6 +1,7 @@
 function InvoicePage() {
   return {
     editingId: null,
+    docType: 'invoice',
     orderNo: '',
     invoiceDate: WBUtils.todayISO(),
     notes: '',
@@ -57,11 +58,14 @@ function InvoicePage() {
       } catch (_) {}
 
       const editId = window.__editInvoiceId || null;
+      const requestedDocType = window.__docType || 'invoice';
       window.__editInvoiceId = null;
+      window.__docType = null;
 
       if (editId) {
         await this.loadExistingInvoice(editId);
       } else {
+        this.docType = requestedDocType;
         await this.resetNew();
       }
     },
@@ -91,6 +95,7 @@ function InvoicePage() {
       try {
         const inv = await API.getInvoice(id);
         this.editingId = inv.id;
+        this.docType = inv.doc_type || 'invoice';
         this.orderNo = inv.order_form_no;
         this.invoiceDate = WBUtils.formatDateInput(inv.invoice_date) || WBUtils.todayISO();
         this.notes = inv.notes || '';
@@ -351,6 +356,7 @@ function InvoicePage() {
         advance: WBUtils.parseNum(this.advance),
         balance: this.balance,
         notes: this.notes ? this.notes.trim() : null,
+        doc_type: this.docType || 'invoice',
         items: validItems.map((it, idx) => ({
           design_id: it.design_id || null,
           description: it.description.trim(),
@@ -378,19 +384,30 @@ function InvoicePage() {
         let saved;
         if (this.editingId) {
           saved = await API.updateInvoice(this.editingId, payload);
-          WBUtils.showToast('Invoice updated', 'success');
+          WBUtils.showToast(this.docType === 'quotation' ? 'Quotation updated' : 'Invoice updated', 'success');
         } else {
           saved = await API.createInvoice(payload);
           this.editingId = saved.id;
           this.orderNo = saved.order_form_no;
-          WBUtils.showToast(`Invoice #${saved.order_form_no} saved`, 'success');
+          WBUtils.showToast(this.docType === 'quotation' ? `Quotation Q-${saved.order_form_no} saved` : `Invoice #${saved.order_form_no} saved`, 'success');
         }
         return saved;
       } catch (e) {
-        WBUtils.showToast('Failed to save invoice: ' + e, 'error');
+        WBUtils.showToast('Failed to save: ' + e, 'error');
         return null;
       } finally {
         this.saving = false;
+      }
+    },
+
+    async convertCurrentToInvoice() {
+      if (!this.editingId) return;
+      try {
+        await API.convertQuotation(this.editingId);
+        this.docType = 'invoice';
+        WBUtils.showToast(`Q-${this.orderNo} converted to Invoice #${this.orderNo}!`, 'success');
+      } catch (e) {
+        WBUtils.showToast('Failed to convert: ' + e, 'error');
       }
     },
 

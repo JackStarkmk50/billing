@@ -30,20 +30,21 @@
   <table class="data-table" x-show="!loading">
     <thead>
       <tr>
-        <th>Order #</th>
+        <th>No.</th>
         <th>Date</th>
         <th>Customer</th>
         <th style="text-align:right;">Total</th>
         <th style="text-align:right;">Paid / Adv</th>
         <th style="text-align:right;">Balance</th>
         <th>Status</th>
-        <th style="width:160px;text-align:right;">Actions</th>
+        <th>Quotation</th>
+        <th style="width:165px;text-align:right;white-space:nowrap;">Actions</th>
       </tr>
     </thead>
     <tbody>
       <template x-if="invoices.length === 0">
         <tr>
-          <td colspan="8" class="empty-state">No invoices match your filter.</td>
+          <td colspan="9" class="empty-state">No invoices match your filter.</td>
         </tr>
       </template>
       <template x-for="inv in invoices" :key="inv.id">
@@ -60,7 +61,18 @@
           <td>
             <span :class="statusClass(inv.status)" x-text="statusLabel(inv.status)"></span>
           </td>
-          <td style="text-align:right;" @click.stop>
+          <td style="white-space:nowrap;" @click.stop>
+            <template x-if="inv.quotation_path">
+              <div style="display:flex;gap:4px;align-items:center;">
+                <button class="btn btn-secondary btn-sm" @click="viewQuotation(inv.quotation_path)">View</button>
+                <button class="btn btn-secondary btn-sm" @click="uploadQuotation(inv)" title="Replace Quotation">↻</button>
+              </div>
+            </template>
+            <template x-if="!inv.quotation_path">
+              <button class="btn btn-secondary btn-sm" @click="uploadQuotation(inv)">+ Upload</button>
+            </template>
+          </td>
+          <td style="text-align:right;white-space:nowrap;" @click.stop>
             <button class="btn btn-secondary btn-sm" @click="editInvoice(inv.id)">Edit</button>
             <button class="btn btn-secondary btn-sm" @click="printPdf(inv.id)">PDF</button>
             <button class="btn btn-danger btn-sm" @click="deleteInvoice(inv)">×</button>
@@ -74,7 +86,7 @@
   <div class="side-panel-backdrop" :class="{ open: !!selectedInvoice }" @click="closePanel()"></div>
   <div class="side-panel" style="width:420px;" :class="{ open: !!selectedInvoice }">
     <div class="side-panel-header">
-      <h2 x-text="selectedInvoice ? ('Order #' + selectedInvoice.order_form_no) : 'Invoice Details'"></h2>
+      <h2 x-text="selectedInvoice ? ('Invoice #' + selectedInvoice.order_form_no) : 'Invoice Details'"></h2>
       <button class="modal-close" @click="closePanel()">×</button>
     </div>
 
