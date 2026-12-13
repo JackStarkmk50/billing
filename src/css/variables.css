@@ -1,11 +1,11 @@
 /* variables.css — WallBill */
 :root {
-  /* Colors */
+  /* Colors (warm neutral + Salem Wallpapers logo gold) */
   --bg: #FFFFFF;
-  --bg-subtle: #F8F8F8;
-  --border: #E5E5E5;
-  --text: #111111;
-  --text-muted: #6B6B6B;
+  --bg-subtle: #F9F8F6;
+  --border: #E6E2D8;
+  --text: #18181B;
+  --text-muted: #6B7280;
   --accent: #B47418;
   --accent-hover: #935C0F;
   --accent-light: #FEF6E6;
@@ -14,8 +14,8 @@
   --success: #16A34A;
 
   /* Layout */
-  --sidebar-width: 200px;
-  --topbar-height: 48px;
+  --sidebar-width: 220px;
+  --topbar-height: 56px;
 
   /* Spacing */
   --space-1: 4px;
@@ -24,12 +24,13 @@
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
+  --space-7: 32px;
 
   /* Radius */
-  --radius: 4px;
-  --radius-sm: 2px;
+  --radius: 6px;
+  --radius-sm: 4px;
 
   /* Typography */
   --font-body: 14px;
-  --font-heading: 20px;
+  --font-heading: 22px;
 }

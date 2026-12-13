@@ -3,12 +3,13 @@
 /* ── Catalogue ── */
 .catalogue-layout {
   display: grid;
-  grid-template-columns: 160px 1fr;
+  grid-template-columns: 220px 1fr;
   gap: 0;
+  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  min-height: 420px;
+  min-height: 460px;
 }
 
 .catalogue-groups {
@@ -74,7 +75,11 @@
 
 /* ── Invoice builder ── */
 .invoice-layout {
-  max-width: 900px;
+  max-width: 1040px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-6);
 }
 
 .invoice-header-grid {
@@ -190,7 +195,11 @@
 
 /* ── Settings ── */
 .settings-section {
-  margin-bottom: var(--space-6);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-5) var(--space-6);
+  margin-bottom: var(--space-5);
 }
 
 .settings-section h2 {
